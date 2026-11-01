@@ -1,5 +1,21 @@
 # Cost-reduction plan: move off Supabase + Vercel to a single self-hosted VPS
 
+## Status
+
+- [x] **Step 1 — Supabase → PocketBase (code + data), on branch `pocketbase-migration`.**
+  All database and storage calls now use PocketBase (`app/lib/pocketbase/server.ts`);
+  the schema is in `pb_migrations/`; photos live in an `update_photos` collection.
+  Record ids keep their Supabase UUIDs, so existing login sessions stay valid.
+  `scripts/migrate-supabase-to-pocketbase.mjs` copies all data and photos
+  (verified locally: every row and all 98 photos copied). Also added a local dev
+  environment (`pnpm run dev:all`, `seed`, `db:reset`) — see the README.
+- [ ] Step 2 — Dockerfile + docker-compose (Next.js + PocketBase + Caddy).
+- [ ] Step 3 — VPS provisioning, GitHub Actions deploy, PocketBase backups.
+- [ ] Step 4 — Cutover: run `migrate:supabase` (without `--dev`) against
+  production PocketBase, point DNS at the VPS, move the cron to a systemd timer.
+  **Don't merge the branch to `main` before this** — Vercel would deploy code
+  that has no PocketBase to talk to.
+
 ## Context
 
 The goal is to get ahead of future hosting costs before the app's usage grows,

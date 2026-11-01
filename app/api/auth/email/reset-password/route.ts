@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb, isoDate } from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const POST = withLogging(async (request: NextRequest) => {
@@ -23,13 +23,14 @@ export const POST = withLogging(async (request: NextRequest) => {
 	}
 
 	const tokenHash = createHash("sha256").update(token).digest("hex");
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { data: resetToken } = await supabase
-		.from("password_reset_tokens")
-		.select("id, user_id, expires_at, used_at")
-		.eq("token_hash", tokenHash)
-		.single();
+	const resetToken = await firstOrNull(
+		pb,
+		"password_reset_tokens",
+		pb.filter("token_hash = {:tokenHash}", { tokenHash }),
+		{ fields: "id, user_id, expires_at, used_at" },
+	);
 
 	if (!resetToken) {
 		return NextResponse.json(
@@ -45,7 +46,7 @@ export const POST = withLogging(async (request: NextRequest) => {
 		);
 	}
 
-	if (new Date(resetToken.expires_at) < new Date()) {
+	if (new Date(isoDate(resetToken.expires_at) ?? 0) < new Date()) {
 		return NextResponse.json(
 			{ error: "This reset link has expired. Please request a new one." },
 			{ status: 400 },
@@ -55,14 +56,12 @@ export const POST = withLogging(async (request: NextRequest) => {
 	const passwordHash = await bcrypt.hash(newPassword, 12);
 
 	await Promise.all([
-		supabase
-			.from("users")
-			.update({ password_hash: passwordHash })
-			.eq("id", resetToken.user_id),
-		supabase
-			.from("password_reset_tokens")
-			.update({ used_at: new Date().toISOString() })
-			.eq("id", resetToken.id),
+		pb
+			.collection("users")
+			.update(resetToken.user_id, { password_hash: passwordHash }),
+		pb
+			.collection("password_reset_tokens")
+			.update(resetToken.id, { used_at: new Date().toISOString() }),
 	]);
 
 	return NextResponse.json({ ok: true });

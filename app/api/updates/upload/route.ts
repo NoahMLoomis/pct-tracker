@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { createServiceClient } from "@/lib/supabase/server";
+import { getPb, photoPath, photoUrlForClient } from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const POST = withLogging(async (request: NextRequest) => {
@@ -22,24 +22,17 @@ export const POST = withLogging(async (request: NextRequest) => {
 	}
 
 	const ext = file.type === "image/png" ? "png" : "jpg";
-	const path = `${session.userId}/${crypto.randomUUID()}.${ext}`;
 
-	const bytes = await file.arrayBuffer();
-	const buffer = Buffer.from(bytes);
+	const pb = await getPb();
+	const form = new FormData();
+	form.append("user_id", session.userId);
+	form.append("file", file, `photo.${ext}`);
 
-	const supabase = createServiceClient();
-
-	const { error } = await supabase.storage
-		.from("update-photos")
-		.upload(path, buffer, { contentType: file.type, upsert: false });
-
-	if (error) {
-		return NextResponse.json({ error: error.message }, { status: 500 });
+	try {
+		const rec = await pb.collection("update_photos").create(form);
+		return NextResponse.json({ url: photoUrlForClient(photoPath(rec)) });
+	} catch (err) {
+		const message = err instanceof Error ? err.message : "Upload failed";
+		return NextResponse.json({ error: message }, { status: 500 });
 	}
-
-	const {
-		data: { publicUrl },
-	} = supabase.storage.from("update-photos").getPublicUrl(path);
-
-	return NextResponse.json({ url: publicUrl });
 });

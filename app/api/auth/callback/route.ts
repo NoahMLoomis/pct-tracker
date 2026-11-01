@@ -2,7 +2,7 @@ import { jwtVerify } from "jose";
 import { type NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { createSession, sessionCookieOptions } from "@/lib/session";
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb, upsertBy } from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 const SECRET = new TextEncoder().encode(
@@ -44,7 +44,8 @@ export const GET = withLogging(async (request: NextRequest) => {
 
 	const tok = await tokenRes.json();
 	const athlete = tok.athlete;
-	const supabase = createServiceClient();
+	const pb = await getPb();
+	const byAthlete = pb.filter("strava_athlete_id = {:id}", { id: athlete.id });
 
 	// Check if this is a link flow (logged-in user linking Strava to their account)
 	if (stateParam) {
@@ -54,11 +55,9 @@ export const GET = withLogging(async (request: NextRequest) => {
 
 			if (state.type === "link" && state.userId) {
 				// Ensure this Strava account isn't already claimed
-				const { data: claimed } = await supabase
-					.from("users")
-					.select("id")
-					.eq("strava_athlete_id", athlete.id)
-					.single();
+				const claimed = await firstOrNull(pb, "users", byAthlete, {
+					fields: "id",
+				});
 
 				if (claimed && claimed.id !== state.userId) {
 					return NextResponse.redirect(
@@ -69,28 +68,25 @@ export const GET = withLogging(async (request: NextRequest) => {
 					);
 				}
 
-				await supabase
-					.from("users")
-					.update({
-						strava_athlete_id: athlete.id,
-						strava_access_token: tok.access_token,
-						strava_refresh_token: tok.refresh_token,
-						strava_token_expires_at: new Date(
-							tok.expires_at * 1000,
-						).toISOString(),
-						updated_at: new Date().toISOString(),
-					})
-					.eq("id", state.userId);
+				await pb.collection("users").update(state.userId, {
+					strava_athlete_id: athlete.id,
+					strava_access_token: tok.access_token,
+					strava_refresh_token: tok.refresh_token,
+					strava_token_expires_at: new Date(
+						tok.expires_at * 1000,
+					).toISOString(),
+					updated_at: new Date().toISOString(),
+				});
 
 				// Ensure sync_state row exists and clear any prior error, so a
 				// user stuck in "error" (e.g. revoked token) is picked up by the
 				// cron job again after relinking.
-				await supabase
-					.from("sync_state")
-					.upsert(
-						{ user_id: state.userId, status: "idle", error_message: null },
-						{ onConflict: "user_id" },
-					);
+				await upsertBy(
+					pb,
+					"sync_state",
+					pb.filter("user_id = {:userId}", { userId: state.userId }),
+					{ user_id: state.userId, status: "idle", error_message: null },
+				);
 
 				return NextResponse.redirect(
 					new URL("/dashboard", request.nextUrl.origin),
@@ -106,70 +102,77 @@ export const GET = withLogging(async (request: NextRequest) => {
 		`${athlete.firstname || ""} ${athlete.lastname || ""}`.trim() || "Hiker";
 	const baseSlug = slugify(displayName);
 
-	const { data: existingUser } = await supabase
-		.from("users")
-		.select("id, slug")
-		.eq("strava_athlete_id", athlete.id)
-		.single();
+	const existingUser = await firstOrNull(pb, "users", byAthlete, {
+		fields: "id, slug",
+	});
 
 	let userId: string;
 
 	if (existingUser) {
-		await supabase
-			.from("users")
-			.update({
-				strava_access_token: tok.access_token,
-				strava_refresh_token: tok.refresh_token,
-				strava_token_expires_at: new Date(tok.expires_at * 1000).toISOString(),
-				display_name: displayName,
-				updated_at: new Date().toISOString(),
-			})
-			.eq("id", existingUser.id);
+		await pb.collection("users").update(existingUser.id, {
+			strava_access_token: tok.access_token,
+			strava_refresh_token: tok.refresh_token,
+			strava_token_expires_at: new Date(tok.expires_at * 1000).toISOString(),
+			display_name: displayName,
+			updated_at: new Date().toISOString(),
+		});
 
 		// Reset sync_state so the cron picks this user up again
-		await supabase
-			.from("sync_state")
-			.upsert(
-				{ user_id: existingUser.id, status: "idle", error_message: null },
-				{ onConflict: "user_id" },
-			);
+		await upsertBy(
+			pb,
+			"sync_state",
+			pb.filter("user_id = {:userId}", { userId: existingUser.id }),
+			{ user_id: existingUser.id, status: "idle", error_message: null },
+		);
 
 		userId = existingUser.id;
 	} else {
 		let slug = baseSlug;
 		let attempt = 0;
 		while (true) {
-			const { data: conflict } = await supabase
-				.from("users")
-				.select("id")
-				.eq("slug", slug)
-				.single();
+			const conflict = await firstOrNull(
+				pb,
+				"users",
+				pb.filter("slug = {:slug}", { slug }),
+				{ fields: "id" },
+			);
 
 			if (!conflict) break;
 			attempt++;
 			slug = `${baseSlug}-${attempt}`;
 		}
 
-		const { data: newUser, error } = await supabase
-			.from("users")
-			.insert({
-				strava_athlete_id: athlete.id,
-				display_name: displayName,
-				slug,
-				hike_start_date: new Date().toISOString().slice(0, 10),
-				strava_access_token: tok.access_token,
-				strava_refresh_token: tok.refresh_token,
-				strava_token_expires_at: new Date(tok.expires_at * 1000).toISOString(),
-			})
-			.select("id")
-			.single();
+		const now = new Date().toISOString();
+		let newUser: { id: string } | null = null;
+		let error: string | undefined;
+		try {
+			newUser = await pb.collection("users").create(
+				{
+					strava_athlete_id: athlete.id,
+					display_name: displayName,
+					slug,
+					hike_start_date: now.slice(0, 10),
+					direction: "NOBO",
+					strava_access_token: tok.access_token,
+					strava_refresh_token: tok.refresh_token,
+					strava_token_expires_at: new Date(
+						tok.expires_at * 1000,
+					).toISOString(),
+					created_at: now,
+					updated_at: now,
+				},
+				{ fields: "id" },
+			);
+		} catch (err) {
+			error = err instanceof Error ? err.message : String(err);
+		}
 
 		if (error || !newUser) {
 			logger.error("strava user creation failed", {
 				stravaAthleteId: athlete.id,
 				displayName,
 				slug,
-				error: error?.message,
+				error,
 			});
 			return NextResponse.json(
 				{ error: "Failed to create user" },
@@ -178,7 +181,7 @@ export const GET = withLogging(async (request: NextRequest) => {
 		}
 
 		userId = newUser.id;
-		await supabase.from("sync_state").insert({ user_id: userId });
+		await pb.collection("sync_state").create({ user_id: userId, status: "idle" });
 	}
 
 	const token = await createSession(userId);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb } from "@/lib/pocketbase/server";
 import { createSession, sessionCookieOptions } from "@/lib/session";
 import { withLogging } from "@/lib/with-logging";
 
@@ -44,13 +44,14 @@ export const POST = withLogging(async (request: NextRequest) => {
 		);
 	}
 
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { data: existing } = await supabase
-		.from("users")
-		.select("id")
-		.eq("email", email.toLowerCase())
-		.single();
+	const existing = await firstOrNull(
+		pb,
+		"users",
+		pb.filter("email = {:email}", { email: email.toLowerCase() }),
+		{ fields: "id" },
+	);
 
 	if (existing) {
 		return NextResponse.json(
@@ -65,36 +66,45 @@ export const POST = withLogging(async (request: NextRequest) => {
 	let slug = baseSlug;
 	let attempt = 0;
 	while (true) {
-		const { data: conflict } = await supabase
-			.from("users")
-			.select("id")
-			.eq("slug", slug)
-			.single();
+		const conflict = await firstOrNull(
+			pb,
+			"users",
+			pb.filter("slug = {:slug}", { slug }),
+			{ fields: "id" },
+		);
 		if (!conflict) break;
 		attempt++;
 		slug = `${baseSlug}-${attempt}`;
 	}
 
-	const { data: newUser, error } = await supabase
-		.from("users")
-		.insert({
-			email: email.toLowerCase(),
-			password_hash: passwordHash,
-			display_name: displayName.trim(),
-			slug,
-			hike_start_date: new Date().toISOString().slice(0, 10),
-		})
-		.select("id")
-		.single();
+	const now = new Date().toISOString();
+	const newUser = await pb
+		.collection("users")
+		.create(
+			{
+				email: email.toLowerCase(),
+				password_hash: passwordHash,
+				display_name: displayName.trim(),
+				slug,
+				hike_start_date: now.slice(0, 10),
+				direction: "NOBO",
+				created_at: now,
+				updated_at: now,
+			},
+			{ fields: "id" },
+		)
+		.catch(() => null);
 
-	if (error || !newUser) {
+	if (!newUser) {
 		return NextResponse.json(
 			{ error: "Failed to create account." },
 			{ status: 500 },
 		);
 	}
 
-	await supabase.from("sync_state").insert({ user_id: newUser.id });
+	await pb
+		.collection("sync_state")
+		.create({ user_id: newUser.id, status: "idle" });
 
 	const token = await createSession(newUser.id);
 	const response = NextResponse.json({ ok: true });

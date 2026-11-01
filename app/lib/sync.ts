@@ -1,38 +1,52 @@
 import { logger } from "./logger";
 import { distAlongTrailM, isNearPct, snapToTrail } from "./pct-filter";
 import { fetchActivities, refreshAccessToken } from "./strava";
-import { createServiceClient } from "./supabase/server";
+import {
+	deleteWhere,
+	firstOrNull,
+	getPb,
+	upsertBy,
+} from "./pocketbase/server";
 
 export async function syncUser(
 	userId: string,
 ): Promise<{ added: number; skipped: number }> {
-	const supabase = createServiceClient();
+	const pb = await getPb();
 	const startedAt = Date.now();
+	const userFilter = pb.filter("user_id = {:userId}", { userId });
+
+	async function setSyncState(
+		stage: "syncing" | "idle" | "error",
+		errorMessage: string | null,
+	) {
+		try {
+			await upsertBy(pb, "sync_state", userFilter, {
+				user_id: userId,
+				status: stage,
+				last_sync_at: new Date().toISOString(),
+				error_message: errorMessage,
+			});
+			logger.info("sync_state upsert succeeded", { userId, status: stage });
+		} catch (err) {
+			logger.error("sync_state upsert failed", {
+				userId,
+				stage,
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
 
 	logger.info("sync start", { userId });
 
-	const { error: syncStartErr } = await supabase.from("sync_state").upsert({
-		user_id: userId,
-		status: "syncing",
-		last_sync_at: new Date().toISOString(),
-		error_message: null,
-	});
-	if (syncStartErr) {
-		logger.error("sync_state upsert failed", {
-			userId,
-			stage: "syncing",
-			error: syncStartErr.message,
-		});
-	} else {
-		logger.info("sync_state upsert succeeded", { userId, status: "syncing" });
-	}
+	await setSyncState("syncing", null);
 
 	try {
-		const { data: user } = await supabase
-			.from("users")
-			.select("hike_start_date, hike_end_date, direction")
-			.eq("id", userId)
-			.single();
+		const user = await firstOrNull(
+			pb,
+			"users",
+			pb.filter("id = {:userId}", { userId }),
+			{ fields: "hike_start_date, hike_end_date, direction" },
+		);
 
 		let after: number | undefined;
 		let before: number | undefined;
@@ -51,18 +65,24 @@ export async function syncUser(
 		}
 
 		if (after != null) {
-			await supabase
-				.from("activity_stats")
-				.delete()
-				.eq("user_id", userId)
-				.lt("start_date", new Date(after * 1000).toISOString());
+			await deleteWhere(
+				pb,
+				"activity_stats",
+				pb.filter("user_id = {:userId} && start_date < {:after}", {
+					userId,
+					after: new Date(after * 1000),
+				}),
+			);
 		}
 		if (before != null) {
-			await supabase
-				.from("activity_stats")
-				.delete()
-				.eq("user_id", userId)
-				.gt("start_date", new Date(before * 1000).toISOString());
+			await deleteWhere(
+				pb,
+				"activity_stats",
+				pb.filter("user_id = {:userId} && start_date > {:before}", {
+					userId,
+					before: new Date(before * 1000),
+				}),
+			);
 		}
 
 		const accessToken = await refreshAccessToken(userId);
@@ -76,12 +96,12 @@ export async function syncUser(
 			fetchMs: Date.now() - startedAt,
 		});
 
-		const { data: existing } = await supabase
-			.from("activity_stats")
-			.select("strava_id")
-			.eq("user_id", userId);
+		const existing = await pb.collection("activity_stats").getFullList({
+			filter: userFilter,
+			fields: "strava_id",
+		});
 
-		const existingIds = new Set((existing || []).map((e) => e.strava_id));
+		const existingIds = new Set(existing.map((e) => e.strava_id));
 
 		let added = 0;
 		let skipped = 0;
@@ -101,7 +121,13 @@ export async function syncUser(
 				}
 			}
 
-			await supabase.from("activity_stats").upsert(
+			await upsertBy(
+				pb,
+				"activity_stats",
+				pb.filter("user_id = {:userId} && strava_id = {:stravaId}", {
+					userId,
+					stravaId: act.id,
+				}),
 				{
 					user_id: userId,
 					strava_id: act.id,
@@ -112,7 +138,6 @@ export async function syncUser(
 					elevation_gain_m: act.total_elevation_gain || 0,
 					activity_type: act.sport_type,
 				},
-				{ onConflict: "user_id,strava_id" },
 			);
 
 			added++;
@@ -149,32 +174,16 @@ export async function syncUser(
 			}
 		}
 		if (furthest) {
-			await supabase.from("latest_position").upsert(
-				{
-					user_id: userId,
-					lat: furthest.lat,
-					lon: furthest.lon,
-					activity_date: furthest.date,
-					updated_at: new Date().toISOString(),
-				},
-				{ onConflict: "user_id" },
-			);
+			await upsertBy(pb, "latest_position", userFilter, {
+				user_id: userId,
+				lat: furthest.lat,
+				lon: furthest.lon,
+				activity_date: furthest.date,
+				updated_at: new Date().toISOString(),
+			});
 		}
 
-		const { error: syncDoneErr } = await supabase.from("sync_state").upsert({
-			user_id: userId,
-			status: "idle",
-			last_sync_at: new Date().toISOString(),
-		});
-		if (syncDoneErr) {
-			logger.error("sync_state upsert failed", {
-				userId,
-				stage: "idle",
-				error: syncDoneErr.message,
-			});
-		} else {
-			logger.info("sync_state upsert succeeded", { userId, status: "idle" });
-		}
+		await setSyncState("idle", null);
 
 		logger.info("sync complete", {
 			userId,
@@ -194,23 +203,7 @@ export async function syncUser(
 			stack: err instanceof Error ? err.stack : undefined,
 			durationMs: Date.now() - startedAt,
 		});
-		const { error: syncErrUpsertErr } = await supabase
-			.from("sync_state")
-			.upsert({
-				user_id: userId,
-				status: "error",
-				last_sync_at: new Date().toISOString(),
-				error_message: errorMessage,
-			});
-		if (syncErrUpsertErr) {
-			logger.error("sync_state upsert failed", {
-				userId,
-				stage: "error",
-				error: syncErrUpsertErr.message,
-			});
-		} else {
-			logger.info("sync_state upsert succeeded", { userId, status: "error" });
-		}
+		await setSyncState("error", errorMessage);
 		throw err;
 	}
 }

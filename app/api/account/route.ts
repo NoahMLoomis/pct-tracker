@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/session";
-import { createServiceClient } from "@/lib/supabase/server";
+import { getPb } from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const DELETE = withLogging(async (_req: NextRequest) => {
@@ -10,14 +10,16 @@ export const DELETE = withLogging(async (_req: NextRequest) => {
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { error } = await supabase
-		.from("users")
-		.delete()
-		.eq("id", session.userId);
+	// Relations cascade: sync state, activities, updates, photos (and their
+	// files), reset tokens and subscriptions are deleted along with the user.
+	const deleted = await pb
+		.collection("users")
+		.delete(session.userId)
+		.catch(() => false);
 
-	if (error) {
+	if (!deleted) {
 		return NextResponse.json(
 			{ error: "Failed to delete account." },
 			{ status: 500 },

@@ -1,37 +1,49 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
+import type PocketBase from "pocketbase";
+import { sendEmails } from "@/lib/email";
 import { logger } from "@/lib/logger";
 import { getSession } from "@/lib/session";
-import { createServiceClient } from "@/lib/supabase/server";
+import type { TrailUpdate } from "@/lib/types";
+import {
+	firstOrNull,
+	getPb,
+	photoRecordIdFromUrl,
+	photoUrlForStorage,
+	toTrailUpdate,
+} from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
-function storagePathFromUrl(url: string): string | null {
-	const marker = "/storage/v1/object/public/update-photos/";
-	const idx = url.indexOf(marker);
-	if (idx === -1) return null;
-	return url.slice(idx + marker.length);
+// Deletes the update_photos record (and its file) behind a photo URL, but
+// only if it belongs to this user.
+async function removePhoto(pb: PocketBase, userId: string, url: string) {
+	const id = photoRecordIdFromUrl(url);
+	if (!id) return;
+	const photo = await firstOrNull(
+		pb,
+		"update_photos",
+		pb.filter("id = {:id} && user_id = {:userId}", { id, userId }),
+		{ fields: "id" },
+	);
+	if (photo) await pb.collection("update_photos").delete(photo.id);
 }
 
 async function notifySubscribers(
-	supabase: ReturnType<typeof createServiceClient>,
+	pb: PocketBase,
 	userId: string,
 	update: { title: string; body: string; created_at: string },
 ) {
-	const [{ data: user }, { data: subs }] = await Promise.all([
-		supabase
-			.from("users")
-			.select("display_name, slug")
-			.eq("id", userId)
-			.single(),
-		supabase
-			.from("subscriptions")
-			.select("email, unsubscribe_token")
-			.eq("user_id", userId),
+	const [user, subs] = await Promise.all([
+		pb
+			.collection("users")
+			.getOne(userId, { fields: "display_name, slug" })
+			.catch(() => null),
+		pb.collection("subscriptions").getFullList({
+			filter: pb.filter("user_id = {:userId}", { userId }),
+			fields: "email, unsubscribe_token",
+		}),
 	]);
 
-	if (!user || !subs || subs.length === 0) return;
+	if (!user || subs.length === 0) return;
 
 	const date = new Date(update.created_at).toLocaleDateString(undefined, {
 		year: "numeric",
@@ -41,11 +53,10 @@ async function notifySubscribers(
 
 	const updateUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/tracker/${user.slug}/updates`;
 
-	await resend.batch.send(
+	await sendEmails(
 		subs.map((sub) => {
 			const unsubscribeUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/unsubscribe?token=${sub.unsubscribe_token}`;
 			return {
-				from: process.env.RESEND_FROM_EMAIL!,
 				to: sub.email,
 				subject: `New update for ${user.display_name}'s PCT journey`,
 				html: `
@@ -71,8 +82,10 @@ export const POST = withLogging(async (request: NextRequest) => {
 	}
 
 	const body = await request.json();
-	const supabase = createServiceClient();
+	const pb = await getPb();
 	const userId = session.userId;
+	const ownUpdate = (id: string) =>
+		pb.filter("id = {:id} && user_id = {:userId}", { id, userId });
 
 	if (body.action === "create") {
 		if (!body.title?.trim() || !body.body?.trim()) {
@@ -88,25 +101,25 @@ export const POST = withLogging(async (request: NextRequest) => {
 			);
 		}
 
-		const { data, error } = await supabase
-			.from("trail_updates")
-			.insert({
+		let data: TrailUpdate;
+		try {
+			const rec = await pb.collection("trail_updates").create({
 				user_id: userId,
 				title: body.title.trim(),
 				body: body.body.trim(),
 				lat: body.lat ?? null,
 				lon: body.lon ?? null,
-				photo_url: body.photo_url ?? null,
-			})
-			.select()
-			.single();
-
-		if (error) {
-			return NextResponse.json({ error: error.message }, { status: 500 });
+				photo_url: photoUrlForStorage(body.photo_url),
+				created_at: new Date().toISOString(),
+			});
+			data = toTrailUpdate(rec);
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return NextResponse.json({ error: message }, { status: 500 });
 		}
 
 		// Await before responding — fire-and-forget is killed early on Vercel serverless
-		await notifySubscribers(supabase, userId, data).catch((err) =>
+		await notifySubscribers(pb, userId, data).catch((err) =>
 			logger.error("notify subscribers failed", {
 				userId,
 				trailUpdateId: data.id,
@@ -139,34 +152,30 @@ export const POST = withLogging(async (request: NextRequest) => {
 		}
 
 		// Fetch old photo_url so we can clean up storage if it changed
-		const { data: existing } = await supabase
-			.from("trail_updates")
-			.select("photo_url")
-			.eq("id", body.id)
-			.eq("user_id", userId)
-			.single();
+		const existing = await firstOrNull(pb, "trail_updates", ownUpdate(body.id), {
+			fields: "id, photo_url",
+		});
 
-		const { error } = await supabase
-			.from("trail_updates")
-			.update({
-				title: body.title.trim(),
-				body: body.body.trim(),
-				lat: body.lat ?? null,
-				lon: body.lon ?? null,
-				photo_url: body.photo_url ?? null,
-			})
-			.eq("id", body.id)
-			.eq("user_id", userId);
+		// An id that isn't this user's is a silent no-op, as before.
+		if (existing) {
+			const newPhoto = photoUrlForStorage(body.photo_url);
+			try {
+				await pb.collection("trail_updates").update(existing.id, {
+					title: body.title.trim(),
+					body: body.body.trim(),
+					lat: body.lat ?? null,
+					lon: body.lon ?? null,
+					photo_url: newPhoto,
+				});
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err);
+				return NextResponse.json({ error: message }, { status: 500 });
+			}
 
-		if (error) {
-			return NextResponse.json({ error: error.message }, { status: 500 });
-		}
-
-		// Delete old photo from storage if it was replaced or removed
-		if (existing?.photo_url && existing.photo_url !== body.photo_url) {
-			const oldPath = storagePathFromUrl(existing.photo_url);
-			if (oldPath)
-				await supabase.storage.from("update-photos").remove([oldPath]);
+			// Delete old photo from storage if it was replaced or removed
+			if (existing.photo_url && existing.photo_url !== newPhoto) {
+				await removePhoto(pb, userId, existing.photo_url);
+			}
 		}
 
 		return NextResponse.json({ ok: true });
@@ -181,26 +190,21 @@ export const POST = withLogging(async (request: NextRequest) => {
 		}
 
 		// Fetch photo_url before deleting so we can clean up storage
-		const { data: existing } = await supabase
-			.from("trail_updates")
-			.select("photo_url")
-			.eq("id", body.id)
-			.eq("user_id", userId)
-			.single();
+		const existing = await firstOrNull(pb, "trail_updates", ownUpdate(body.id), {
+			fields: "id, photo_url",
+		});
 
-		const { error } = await supabase
-			.from("trail_updates")
-			.delete()
-			.eq("id", body.id)
-			.eq("user_id", userId);
+		if (existing) {
+			try {
+				await pb.collection("trail_updates").delete(existing.id);
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err);
+				return NextResponse.json({ error: message }, { status: 500 });
+			}
 
-		if (error) {
-			return NextResponse.json({ error: error.message }, { status: 500 });
-		}
-
-		if (existing?.photo_url) {
-			const path = storagePathFromUrl(existing.photo_url);
-			if (path) await supabase.storage.from("update-photos").remove([path]);
+			if (existing.photo_url) {
+				await removePhoto(pb, userId, existing.photo_url);
+			}
 		}
 
 		return NextResponse.json({ ok: true });

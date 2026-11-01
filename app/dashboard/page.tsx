@@ -1,6 +1,13 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { createServiceClient } from "@/lib/supabase/server";
+import {
+	firstOrNull,
+	getPb,
+	isoDate,
+	nullable,
+	toTrailUpdate,
+	toUser,
+} from "@/lib/pocketbase/server";
 import DashboardClient from "./DashboardClient";
 
 export const metadata = {
@@ -11,33 +18,35 @@ export default async function DashboardPage() {
 	const session = await getSession();
 	if (!session) redirect("/login");
 
-	const supabase = createServiceClient();
+	const pb = await getPb();
+	const userFilter = pb.filter("user_id = {:userId}", {
+		userId: session.userId,
+	});
 
-	const { data: user } = await supabase
-		.from("users")
-		.select("*")
-		.eq("id", session.userId)
-		.single();
+	const userRecord = await pb
+		.collection("users")
+		.getOne(session.userId)
+		.catch(() => null);
 
-	if (!user) redirect("/login");
+	if (!userRecord) redirect("/login");
+	const user = toUser(userRecord);
 
-	const { data: syncState } = await supabase
-		.from("sync_state")
-		.select("*")
-		.eq("user_id", session.userId)
-		.single();
+	const syncRecord = await firstOrNull(pb, "sync_state", userFilter);
+	const syncState = syncRecord
+		? {
+				user_id: syncRecord.user_id as string,
+				status: syncRecord.status || "idle",
+				last_sync_at: isoDate(syncRecord.last_sync_at),
+				error_message: nullable(syncRecord.error_message as string),
+			}
+		: null;
 
-	const { data: updates } = await supabase
-		.from("trail_updates")
-		.select("id, user_id, title, body, lat, lon, photo_url, created_at")
-		.eq("user_id", session.userId)
-		.order("created_at", { ascending: false });
+	const updates = await pb.collection("trail_updates").getFullList({
+		filter: userFilter,
+		sort: "-created_at",
+	});
 
-	const normalizedUpdates = (updates || []).map((u) => ({
-		...u,
-		photo_url: u.photo_url ?? null,
-		created_at: new Date(u.created_at).toISOString(),
-	}));
+	const normalizedUpdates = updates.map(toTrailUpdate);
 
 	const formattedSyncState = syncState
 		? {

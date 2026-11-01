@@ -1,27 +1,31 @@
-import { createClient } from "@supabase/supabase-js";
+import { getPb } from "./pocketbase/server";
 
 type LogLevel = "info" | "warn" | "error";
 type Fields = Record<string, unknown>;
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const db =
-	supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const enabled = Boolean(
+	process.env.POCKETBASE_URL && process.env.POCKETBASE_SUPERUSER_EMAIL,
+);
 
 function persist(level: LogLevel, msg: string, fields?: Fields) {
-	if (!db) return;
-	db.from("logs")
-		.insert({ level, msg, fields: fields ?? null })
-		.then(({ error }) => {
-			if (error) {
-				console.error(
-					JSON.stringify({
-						level: "error",
-						msg: "failed to persist log",
-						detail: error.message,
-					}),
-				);
-			}
+	if (!enabled) return;
+	getPb()
+		.then((pb) =>
+			pb.collection("logs").create({
+				ts: new Date().toISOString(),
+				level,
+				msg,
+				fields: fields ?? null,
+			}),
+		)
+		.catch((err) => {
+			console.error(
+				JSON.stringify({
+					level: "error",
+					msg: "failed to persist log",
+					detail: err instanceof Error ? err.message : String(err),
+				}),
+			);
 		});
 }
 

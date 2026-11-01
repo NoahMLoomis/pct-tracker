@@ -1,6 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getFurthestPosition } from "@/lib/progress";
-import { createServiceClient } from "@/lib/supabase/server";
+import {
+	firstOrNull,
+	getPb,
+	isoDate,
+	toUser,
+} from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const GET = withLogging(
@@ -9,31 +14,35 @@ export const GET = withLogging(
 		{ params }: { params: Promise<{ slug: string }> },
 	) => {
 		const { slug } = await params;
-		const supabase = createServiceClient();
+		const pb = await getPb();
 
-		const { data: user } = await supabase
-			.from("users")
-			.select(
-				"id, strava_athlete_id, direction, hike_start_date, hike_end_date",
-			)
-			.eq("slug", slug)
-			.single();
+		const record = await firstOrNull(
+			pb,
+			"users",
+			pb.filter("slug = {:slug}", { slug }),
+		);
 
-		if (!user) {
+		if (!record) {
 			return NextResponse.json({ error: "Not found" }, { status: 404 });
 		}
+		const user = toUser(record);
 
 		const direction = (user.direction as "NOBO" | "SOBO") || "NOBO";
 
 		// Strava users: compute stats from synced activities
 		if (user.strava_athlete_id != null) {
-			const { data: activities } = await supabase
-				.from("activity_stats")
-				.select("start_date, distance_m, moving_time_s, elevation_gain_m")
-				.eq("user_id", user.id)
-				.order("start_date", { ascending: true });
+			const activities = await pb.collection("activity_stats").getFullList({
+				filter: pb.filter("user_id = {:userId}", { userId: user.id }),
+				fields: "start_date, distance_m, moving_time_s, elevation_gain_m",
+				sort: "start_date",
+			});
 
-			const rows = activities || [];
+			const rows = activities.map((a) => ({
+				start_date: isoDate(a.start_date) ?? "",
+				distance_m: a.distance_m as number,
+				moving_time_s: a.moving_time_s as number,
+				elevation_gain_m: a.elevation_gain_m as number,
+			}));
 
 			let totalDistanceM = 0;
 			let totalMovingTimeS = 0;
@@ -54,7 +63,7 @@ export const GET = withLogging(
 			// outage, etc.) while a hiker keeps posting manual updates, so the
 			// summed odometer distance above can under-report real progress —
 			// never show a "Total Distance" behind the furthest known position.
-			const furthest = await getFurthestPosition(supabase, user.id, direction);
+			const furthest = await getFurthestPosition(pb, user.id, direction);
 			const positionM = furthest?.distM ?? null;
 
 			return NextResponse.json(
@@ -79,20 +88,19 @@ export const GET = withLogging(
 		}
 
 		// Non-Strava users: estimate stats from the furthest posted location
-		const furthest = await getFurthestPosition(supabase, user.id, direction);
+		const furthest = await getFurthestPosition(pb, user.id, direction);
 
-		const { data: latestUpdate } = await supabase
-			.from("trail_updates")
-			.select("created_at")
-			.eq("user_id", user.id)
-			.order("created_at", { ascending: false })
-			.limit(1)
-			.single();
+		const latestUpdate = await firstOrNull(
+			pb,
+			"trail_updates",
+			pb.filter("user_id = {:userId}", { userId: user.id }),
+			{ fields: "created_at", sort: "-created_at" },
+		);
 
 		const today = new Date().toISOString().slice(0, 10);
 		const startDate = user.hike_start_date;
 		const inactivityCap = latestUpdate?.created_at
-			? latestUpdate.created_at.slice(0, 10)
+			? (latestUpdate.created_at as string).slice(0, 10)
 			: startDate;
 		const activeThrough = user.hike_end_date ?? inactivityCap;
 		const endDate =

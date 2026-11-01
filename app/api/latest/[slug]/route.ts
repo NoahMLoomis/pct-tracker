@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getFurthestPosition } from "@/lib/progress";
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb } from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const GET = withLogging(
@@ -9,13 +9,14 @@ export const GET = withLogging(
 		{ params }: { params: Promise<{ slug: string }> },
 	) => {
 		const { slug } = await params;
-		const supabase = createServiceClient();
+		const pb = await getPb();
 
-		const { data: user } = await supabase
-			.from("users")
-			.select("id, direction, strava_athlete_id")
-			.eq("slug", slug)
-			.single();
+		const user = await firstOrNull(
+			pb,
+			"users",
+			pb.filter("slug = {:slug}", { slug }),
+			{ fields: "id, direction" },
+		);
 
 		if (!user) {
 			return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -25,7 +26,7 @@ export const GET = withLogging(
 
 		// Furthest point reached from any source — Strava-synced activities or
 		// manual trail_update posts, whichever is further along the trail.
-		const furthest = await getFurthestPosition(supabase, user.id, direction);
+		const furthest = await getFurthestPosition(pb, user.id, direction);
 
 		if (!furthest) {
 			return NextResponse.json({ lat: 0, lon: 0, ts: "", direction });

@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { getPb } from "@/lib/pocketbase/server";
 import { syncUser } from "@/lib/sync";
 import { withLogging } from "@/lib/with-logging";
 
@@ -9,15 +9,15 @@ export const GET = withLogging(async (request: NextRequest) => {
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	// Only sync users that have a Strava connection
-	const { data: stravaUsers } = await supabase
-		.from("users")
-		.select("id")
-		.not("strava_athlete_id", "is", null);
+	// Only sync users that have a Strava connection (unset ids are stored as 0)
+	const stravaUsers = await pb.collection("users").getFullList({
+		filter: "strava_athlete_id != 0",
+		fields: "id",
+	});
 
-	if (!stravaUsers?.length) {
+	if (!stravaUsers.length) {
 		return NextResponse.json({ synced: 0 });
 	}
 

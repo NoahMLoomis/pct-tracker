@@ -1,4 +1,4 @@
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb, toUser } from "@/lib/pocketbase/server";
 import TrackerHeader from "@/components/TrackerHeader";
 import { notFound } from "next/navigation";
 
@@ -10,15 +10,16 @@ export default async function TrackerLayout({
 	params: Promise<{ slug: string }>;
 }) {
 	const { slug } = await params;
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { data: user } = await supabase
-		.from("users")
-		.select("display_name, slug, lighterpack_url")
-		.eq("slug", slug)
-		.single();
+	const record = await firstOrNull(
+		pb,
+		"users",
+		pb.filter("slug = {:slug}", { slug }),
+	);
 
-	if (!user) notFound();
+	if (!record) notFound();
+	const user = toUser(record);
 
 	return (
 		<>

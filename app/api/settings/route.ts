@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb } from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const POST = withLogging(async (request: NextRequest) => {
@@ -10,7 +10,7 @@ export const POST = withLogging(async (request: NextRequest) => {
 	}
 
 	const body = await request.json();
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
 	const updates: Record<string, unknown> = {
 		updated_at: new Date().toISOString(),
@@ -48,12 +48,15 @@ export const POST = withLogging(async (request: NextRequest) => {
 				{ status: 400 },
 			);
 		}
-		const { data: existing } = await supabase
-			.from("users")
-			.select("id")
-			.eq("slug", slug)
-			.neq("id", session.userId)
-			.maybeSingle();
+		const existing = await firstOrNull(
+			pb,
+			"users",
+			pb.filter("slug = {:slug} && id != {:id}", {
+				slug,
+				id: session.userId,
+			}),
+			{ fields: "id" },
+		);
 		if (existing) {
 			return NextResponse.json(
 				{ error: "That slug is already taken." },
@@ -63,12 +66,12 @@ export const POST = withLogging(async (request: NextRequest) => {
 		updates.slug = slug;
 	}
 
-	const { error } = await supabase
-		.from("users")
-		.update(updates)
-		.eq("id", session.userId);
+	const saved = await pb
+		.collection("users")
+		.update(session.userId, updates)
+		.catch(() => null);
 
-	if (error) {
+	if (!saved) {
 		return NextResponse.json({ error: "Save failed." }, { status: 500 });
 	}
 

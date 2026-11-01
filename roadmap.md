@@ -12,10 +12,11 @@
 
 
 ### v2 (2026 season)
-- **dev environment**
+- **dev environment** — done with the PocketBase migration: `pnpm run dev:all` (see README)
 - **Improve strava activity filtering** - Currently I'm getting too many activities, I need to filter more by location to ensure it's an actual PCT activity  
 - **LASH support**
-- **Stack migration** - see ./hosting-migration-plan.md
+- **Stack migration** - see ./hosting-migration-plan.md (step 1, Supabase → PocketBase, done)
+- **strava api updates**
 
 
 ### v3

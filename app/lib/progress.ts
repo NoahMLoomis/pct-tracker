@@ -1,7 +1,6 @@
 import { distAlongTrailM, snapToTrail } from "./pct-filter";
-import type { createServiceClient } from "./supabase/server";
-
-type SupabaseClient = ReturnType<typeof createServiceClient>;
+import type PocketBase from "pocketbase";
+import { firstOrNull, isoDate } from "./pocketbase/server";
 
 export interface FurthestPosition {
 	lat: number;
@@ -15,34 +14,40 @@ export interface FurthestPosition {
 // with a location — whichever is furthest along wins, regardless of which
 // source is more recent.
 export async function getFurthestPosition(
-	supabase: SupabaseClient,
+	pb: PocketBase,
 	userId: string,
 	direction: "NOBO" | "SOBO",
 ): Promise<FurthestPosition | null> {
 	const candidates: { lat: number; lon: number; ts: string | null }[] = [];
 
-	const { data: pos } = await supabase
-		.from("latest_position")
-		.select("lat, lon, activity_date")
-		.eq("user_id", userId)
-		.single();
+	const pos = await firstOrNull(
+		pb,
+		"latest_position",
+		pb.filter("user_id = {:userId}", { userId }),
+		{ fields: "lat, lon, activity_date" },
+	);
 
 	if (pos) {
-		candidates.push({ lat: pos.lat, lon: pos.lon, ts: pos.activity_date });
+		candidates.push({
+			lat: pos.lat,
+			lon: pos.lon,
+			ts: isoDate(pos.activity_date),
+		});
 	}
 
-	const { data: updates } = await supabase
-		.from("trail_updates")
-		.select("lat, lon, created_at")
-		.eq("user_id", userId)
-		.not("lat", "is", null)
-		.not("lon", "is", null);
+	// Unset coordinates are stored as 0 (PocketBase has no null numbers).
+	const updates = await pb.collection("trail_updates").getFullList({
+		filter: pb.filter("user_id = {:userId} && lat != 0 && lon != 0", {
+			userId,
+		}),
+		fields: "lat, lon, created_at",
+	});
 
-	for (const u of updates || []) {
+	for (const u of updates) {
 		candidates.push({
 			lat: u.lat as number,
 			lon: u.lon as number,
-			ts: u.created_at,
+			ts: isoDate(u.created_at),
 		});
 	}
 

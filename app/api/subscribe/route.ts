@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
-import { createServiceClient } from "@/lib/supabase/server";
+import {
+	deleteWhere,
+	firstOrNull,
+	getPb,
+	isUniqueViolation,
+} from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const POST = withLogging(async (request: NextRequest) => {
@@ -22,29 +27,35 @@ export const POST = withLogging(async (request: NextRequest) => {
 		);
 	}
 
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { data: user } = await supabase
-		.from("users")
-		.select("id")
-		.eq("slug", slug)
-		.single();
+	const user = await firstOrNull(
+		pb,
+		"users",
+		pb.filter("slug = {:slug}", { slug }),
+		{ fields: "id" },
+	);
 
 	if (!user) {
 		return NextResponse.json({ error: "Tracker not found." }, { status: 404 });
 	}
 
-	// Upsert — idempotent if already subscribed
-	const { error } = await supabase.from("subscriptions").upsert(
-		{
+	// Idempotent if already subscribed: the (user_id, email) unique index
+	// rejects the duplicate and the existing subscription is kept as-is.
+	const ok = await pb
+		.collection("subscriptions")
+		.create({
 			user_id: user.id,
 			email: email.toLowerCase(),
 			unsubscribe_token: randomBytes(32).toString("hex"),
-		},
-		{ onConflict: "user_id,email", ignoreDuplicates: true },
-	);
+			created_at: new Date().toISOString(),
+		})
+		.then(
+			() => true,
+			(err) => isUniqueViolation(err),
+		);
 
-	if (error) {
+	if (!ok) {
 		return NextResponse.json(
 			{ error: "Failed to subscribe." },
 			{ status: 500 },
@@ -61,14 +72,18 @@ export const DELETE = withLogging(async (request: NextRequest) => {
 		return NextResponse.json({ error: "Missing token." }, { status: 400 });
 	}
 
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { error } = await supabase
-		.from("subscriptions")
-		.delete()
-		.eq("unsubscribe_token", token);
+	const ok = await deleteWhere(
+		pb,
+		"subscriptions",
+		pb.filter("unsubscribe_token = {:token}", { token }),
+	).then(
+		() => true,
+		() => false,
+	);
 
-	if (error) {
+	if (!ok) {
 		return NextResponse.json(
 			{ error: "Failed to unsubscribe." },
 			{ status: 500 },

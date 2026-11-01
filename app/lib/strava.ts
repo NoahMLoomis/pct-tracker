@@ -1,22 +1,22 @@
-import { createServiceClient } from "./supabase/server";
+import { getPb, nullable } from "./pocketbase/server";
 
 const TOKEN_URL = "https://www.strava.com/oauth/token";
 const API_BASE = "https://www.strava.com/api/v3";
 
 export async function refreshAccessToken(userId: string): Promise<string> {
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { data: user } = await supabase
-		.from("users")
-		.select(
-			"strava_refresh_token, strava_access_token, strava_token_expires_at",
-		)
-		.eq("id", userId)
-		.single();
+	const user = await pb
+		.collection("users")
+		.getOne(userId, {
+			fields:
+				"strava_refresh_token, strava_access_token, strava_token_expires_at",
+		})
+		.catch(() => null);
 
 	if (!user) throw new Error("User not found");
 
-	if (user.strava_token_expires_at) {
+	if (nullable(user.strava_token_expires_at)) {
 		const expiresAt = new Date(user.strava_token_expires_at).getTime();
 		if (Date.now() < expiresAt - 60_000) {
 			return user.strava_access_token;
@@ -42,15 +42,12 @@ export async function refreshAccessToken(userId: string): Promise<string> {
 
 	const tok = await res.json();
 
-	await supabase
-		.from("users")
-		.update({
-			strava_access_token: tok.access_token,
-			strava_refresh_token: tok.refresh_token,
-			strava_token_expires_at: new Date(tok.expires_at * 1000).toISOString(),
-			updated_at: new Date().toISOString(),
-		})
-		.eq("id", userId);
+	await pb.collection("users").update(userId, {
+		strava_access_token: tok.access_token,
+		strava_refresh_token: tok.refresh_token,
+		strava_token_expires_at: new Date(tok.expires_at * 1000).toISOString(),
+		updated_at: new Date().toISOString(),
+	});
 
 	return tok.access_token;
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb, toTrailUpdate } from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const GET = withLogging(
@@ -8,25 +8,25 @@ export const GET = withLogging(
 		{ params }: { params: Promise<{ slug: string }> },
 	) => {
 		const { slug } = await params;
-		const supabase = createServiceClient();
+		const pb = await getPb();
 
-		const { data: user } = await supabase
-			.from("users")
-			.select("id")
-			.eq("slug", slug)
-			.single();
+		const user = await firstOrNull(
+			pb,
+			"users",
+			pb.filter("slug = {:slug}", { slug }),
+			{ fields: "id" },
+		);
 
 		if (!user) {
 			return NextResponse.json({ error: "Not found" }, { status: 404 });
 		}
 
-		const { data: updates } = await supabase
-			.from("trail_updates")
-			.select("id, user_id, title, body, lat, lon, photo_url, created_at")
-			.eq("user_id", user.id)
-			.order("created_at", { ascending: false });
+		const updates = await pb.collection("trail_updates").getFullList({
+			filter: pb.filter("user_id = {:userId}", { userId: user.id }),
+			sort: "-created_at",
+		});
 
-		return NextResponse.json(updates || [], {
+		return NextResponse.json(updates.map(toTrailUpdate), {
 			headers: {
 				"Cache-Control": "s-maxage=300, stale-while-revalidate=60",
 			},

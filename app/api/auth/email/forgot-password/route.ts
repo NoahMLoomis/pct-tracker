@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
-import { Resend } from "resend";
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb } from "@/lib/pocketbase/server";
+import { sendEmail } from "@/lib/email";
 import { withLogging } from "@/lib/with-logging";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 export const POST = withLogging(async (request: NextRequest) => {
 	const body = await request.json();
@@ -15,13 +13,14 @@ export const POST = withLogging(async (request: NextRequest) => {
 
 	if (!email) return ok;
 
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { data: user } = await supabase
-		.from("users")
-		.select("id, display_name, password_hash")
-		.eq("email", email.toLowerCase())
-		.single();
+	const user = await firstOrNull(
+		pb,
+		"users",
+		pb.filter("email = {:email}", { email: email.toLowerCase() }),
+		{ fields: "id, display_name, password_hash" },
+	);
 
 	if (!user) return ok;
 
@@ -40,16 +39,16 @@ export const POST = withLogging(async (request: NextRequest) => {
 	const tokenHash = createHash("sha256").update(rawToken).digest("hex");
 	const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hour
 
-	await supabase.from("password_reset_tokens").insert({
+	await pb.collection("password_reset_tokens").create({
 		user_id: user.id,
 		token_hash: tokenHash,
 		expires_at: expiresAt,
+		created_at: new Date().toISOString(),
 	});
 
 	const resetUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/reset-password?token=${rawToken}`;
 
-	await resend.emails.send({
-		from: process.env.RESEND_FROM_EMAIL!,
+	await sendEmail({
 		to: email,
 		subject: "Reset your PCT Tracker password",
 		html: `

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { createServiceClient } from "@/lib/supabase/server";
+import { firstOrNull, getPb } from "@/lib/pocketbase/server";
 import { createSession, sessionCookieOptions } from "@/lib/session";
 import { withLogging } from "@/lib/with-logging";
 
@@ -15,13 +15,14 @@ export const POST = withLogging(async (request: NextRequest) => {
 		);
 	}
 
-	const supabase = createServiceClient();
+	const pb = await getPb();
 
-	const { data: user } = await supabase
-		.from("users")
-		.select("id, password_hash")
-		.eq("email", email.toLowerCase())
-		.single();
+	const user = await firstOrNull(
+		pb,
+		"users",
+		pb.filter("email = {:email}", { email: email.toLowerCase() }),
+		{ fields: "id, password_hash" },
+	);
 
 	if (!user || !user.password_hash) {
 		return NextResponse.json(
