@@ -2,7 +2,7 @@
 
 ## Status
 
-- [x] **Step 1 — Supabase → PocketBase (code + data), on branch `pocketbase-migration`.**
+- [x] **Step 1 — Supabase → PocketBase (code + data), on branch `v2`.**
   All database and storage calls now use PocketBase (`app/lib/pocketbase/server.ts`);
   the schema is in `pb_migrations/`; photos live in an `update_photos` collection.
   Record ids keep their Supabase UUIDs, so existing login sessions stay valid.
@@ -11,9 +11,13 @@
   environment (`pnpm run dev:all`, `seed`, `db:reset`) — see the README.
 - [ ] Step 2 — Dockerfile + docker-compose (Next.js + PocketBase + Caddy).
   Written (`Dockerfile`, `pocketbase.Dockerfile`, `docker-compose.yml`,
-  `Caddyfile`); not yet run under Docker. Caddy exposes only `/api/files/*`
+  `Caddyfile`); app and PocketBase containers run locally; Caddy not yet tested with a real domain. Caddy exposes only `/api/files/*`
   from PocketBase; the admin UI is reachable via SSH tunnel to 127.0.0.1:8090.
 - [ ] Step 3 — VPS provisioning, GitHub Actions deploy, PocketBase backups.
+  Written: `deploy/setup.sh`, `.github/workflows/deploy.yml`, runbook in
+  the README's Deployment section (backups use PocketBase's built-in S3 backups).
+  Manual steps left: order the OVH VPS-1 (Hillsboro), run setup, `.env`,
+  GitHub secrets, backup bucket.
 - [ ] Step 4 — Cutover: run `migrate:supabase` (without `--dev`) against
   production PocketBase, point DNS at the VPS, move the cron to a systemd timer.
   **Don't merge the branch to `main` before this** — Vercel would deploy code
@@ -57,8 +61,19 @@ numbers above, not exact):
 
 ## Recommended target stack
 
-One VPS (**Hetzner CX23, ~$4.49/mo** — 4 vCPU, 4 GB RAM, 40 GB SSD, 20 TB
-traffic — confirmed current pricing) running, via Docker Compose:
+One VPS (**OVHcloud VPS-1 in Hillsboro, OR, ~$5–6.50/mo** — 2 vCores, 4 GB
+RAM, 40 GB NVMe, unlimited traffic, free daily system-disk backups) running,
+via Docker Compose:
+
+*Provider re-evaluated 2026-11-01.* The original pick, Hetzner CX23 (~$4.49),
+no longer works: Hetzner raised prices twice in 2026, CX/CAX plans have been
+unorderable since ~September, they're EU-only (~100–150 ms extra latency for
+US West Coast hikers), and Hetzner's cheapest US plan is now ~$20/mo. OVH's
+VPS-1 is the cheapest 4 GB box in a US datacenter; 4 GB matters because the
+deploy builds Next.js on the server. Fallback: DigitalOcean 2 GB ($12/mo)
+works unchanged. Rejected: Netcup ARM (often 12-month terms), Oracle free tier
+(idle reclamation, capacity errors), Fly.io (would replace the Compose/Caddy
+setup), PocketHost (PocketBase only).
 - **Next.js app** (same codebase, containerized)
 - **PocketBase** (single Go binary) replacing *both* Supabase Postgres and
   Supabase Storage — PocketBase stores structured data in SQLite and can store

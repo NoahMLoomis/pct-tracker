@@ -49,3 +49,7 @@ pb_data
 # pocketbase binary (fetched by scripts/get-pocketbase.mjs)
 /pocketbase
 /pocketbase.exe
+
+# deploy SSH key (goes in GitHub secrets, never the repo)
+/deploy_key
+/deploy_key.pub

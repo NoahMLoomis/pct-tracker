@@ -111,9 +111,23 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/sync
 
 > **In progress:** the app is moving from Supabase + Vercel to a single VPS running Next.js + PocketBase (see `hosting-migration-plan.md`). Until that's deployed, production still runs the Supabase version from `main`.
 
-The app needs a reachable PocketBase instance alongside Next.js. Set the variables from `.env.example` in the host's environment, with `NEXT_PUBLIC_BASE_URL` set to your production URL and production-only secrets.
+Production is one VPS running `docker-compose.yml` (Next.js, PocketBase, Caddy for HTTPS). Pushes to `main` deploy automatically via `.github/workflows/deploy.yml`.
 
-The cron sync endpoint (`/api/cron/sync`) can be triggered by Vercel Cron or any external scheduler using the `CRON_SECRET` for auth.
+**First-time setup**
+
+1. Order an OVHcloud VPS-1 in Hillsboro with Ubuntu 24.04 and your own SSH key (any Ubuntu VPS with 4 GB RAM works).
+2. Generate the deploy key: `ssh-keygen -t ed25519 -f deploy_key -N ""`, then run the setup script on the server:
+   `ssh ubuntu@<server-ip> "sudo bash -s -- '$(cat deploy_key.pub)'" < deploy/setup.sh`
+   Point the domain's A/AAAA records at the server.
+3. On the server, create `/opt/pct-tracker/.env` from `.env.example` with production values: `DOMAIN`, `NEXT_PUBLIC_BASE_URL` and `NEXT_PUBLIC_POCKETBASE_URL` = `https://$DOMAIN`, a strong `POCKETBASE_SUPERUSER_PASSWORD`, fresh `SESSION_SECRET`/`CRON_SECRET`, and the Strava/Resend keys. Then `chown deploy /opt/pct-tracker/.env && chmod 600 /opt/pct-tracker/.env`.
+4. Add GitHub repo secrets: `DEPLOY_HOST` (server IP), `DEPLOY_SSH_KEY` (contents of `deploy_key`), `DEPLOY_KNOWN_HOSTS` (output of `ssh-keyscan <server IP>`). Then delete the local `deploy_key` files.
+5. Push (or run the workflow manually) to deploy.
+
+**PocketBase admin UI**: `ssh -L 8090:127.0.0.1:8090 ubuntu@<server>`, then open http://localhost:8090/_/. The superuser is always reset to the `.env` credentials on container start.
+
+**Backups**: in the admin UI under Settings → Backups, enable auto backups (e.g. `0 3 * * *`, keep 7) and set S3 storage to an off-server bucket (Cloudflare R2 or Backblaze B2 free tiers are enough). Backups that stay on the VPS die with it. To restore, use the same page, or stop the stack and unzip a backup into `pb_data/`.
+
+The cron sync endpoint (`/api/cron/sync`) can be triggered by any scheduler using the `CRON_SECRET` for auth.
 
 ## Notes
 

@@ -2,7 +2,7 @@
 	encode zstd gzip
 
 	# Only photo files are public; the PocketBase API and admin UI stay internal
-	# (reach the admin UI with `ssh -L 8090:127.0.0.1:8090 <vps>`).
+	# (reach the admin UI with `ssh -L 8090:127.0.0.1:8090 ubuntu@<vps>`).
 	handle /api/files/* {
 		reverse_proxy pocketbase:8090
 	}
