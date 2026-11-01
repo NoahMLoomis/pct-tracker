@@ -10,6 +10,9 @@
   (verified locally: every row and all 98 photos copied). Also added a local dev
   environment (`pnpm run dev:all`, `seed`, `db:reset`) — see the README.
 - [ ] Step 2 — Dockerfile + docker-compose (Next.js + PocketBase + Caddy).
+  Written (`Dockerfile`, `pocketbase.Dockerfile`, `docker-compose.yml`,
+  `Caddyfile`); not yet run under Docker. Caddy exposes only `/api/files/*`
+  from PocketBase; the admin UI is reachable via SSH tunnel to 127.0.0.1:8090.
 - [ ] Step 3 — VPS provisioning, GitHub Actions deploy, PocketBase backups.
 - [ ] Step 4 — Cutover: run `migrate:supabase` (without `--dev`) against
   production PocketBase, point DNS at the VPS, move the cron to a systemd timer.

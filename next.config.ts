@@ -9,6 +9,7 @@ const isLocalPocketbase = ["localhost", "127.0.0.1"].includes(
 );
 
 const nextConfig: NextConfig = {
+  output: "standalone", // for the Docker image
   images: {
     remotePatterns: [
       new URL("/api/files/**", pocketbaseUrl),

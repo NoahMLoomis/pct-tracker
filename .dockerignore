@@ -1,0 +1,10 @@
+.git
+.next
+node_modules
+pb_data
+pocketbase
+.env*
+.legacy
+mapsGPX
+supabase
+.claude
