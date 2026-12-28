@@ -24,9 +24,10 @@
   key); a manual backup landed in R2.
 - [ ] Step 4 — Cutover.
   1. Walk through the Verification checklist below on staging.
-  2. Daily sync timer: written (`deploy/pct-sync.{service,timer}`, installed
-     by `setup.sh`). Left: push `v2`, install it on the VPS, and trigger it
-     once by hand (`sudo systemctl start pct-sync`).
+  2. ~~Daily sync timer~~ — done 2026-12-28: `deploy/pct-sync.{service,timer}`
+     installed and enabled on the VPS; a manual run returned `{"synced":0}`.
+     After cutover, delete the `crons` entry in `vercel.json` (or the whole
+     file) so Vercel stops syncing too.
   3. Run `migrate:supabase` (without `--dev`) against production PocketBase
      (the staging DB is still empty: no users or photos copied yet).
   4. Point `pct-tracker.com` DNS at the VPS (it still points at Vercel) and
