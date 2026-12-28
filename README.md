@@ -111,11 +111,11 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/sync
 
 > **In progress:** the app is moving from Supabase + Vercel to a single VPS running Next.js + PocketBase (see `hosting-migration-plan.md`). Until that's deployed, production still runs the Supabase version from `main`.
 
-Production is one VPS running `docker-compose.yml` (Next.js, PocketBase, Caddy for HTTPS). Pushes to `main` deploy automatically via `.github/workflows/deploy.yml`.
+Production is one VPS running `docker-compose.yml` (Next.js, PocketBase, Caddy for HTTPS). Pushes to `main` deploy automatically via `.github/workflows/deploy.yml` (until cutover, pushes to `v2` deploy the staging server at `staging.pct-tracker.com`).
 
 **First-time setup**
 
-1. Order an OVHcloud VPS-1 in Hillsboro with Ubuntu 24.04 and your own SSH key (any Ubuntu VPS with 4 GB RAM works).
+1. Order an OVHcloud VPS-1 in Hillsboro with Ubuntu 24.04 and your own SSH key (any Ubuntu VPS with 4 GB RAM works). OVH only installs the key at (re)install time; if you add it later, log in through the panel's KVM console and run `ssh-import-id gh:<github-user>`.
 2. Generate the deploy key: `ssh-keygen -t ed25519 -f deploy_key -N ""`, then run the setup script on the server:
    `ssh ubuntu@<server-ip> "sudo bash -s -- '$(cat deploy_key.pub)'" < deploy/setup.sh`
    Point the domain's A/AAAA records at the server.
@@ -131,7 +131,7 @@ Production is one VPS running `docker-compose.yml` (Next.js, PocketBase, Caddy f
 
 ## Notes
 
-The develop branch exists because vercel automatically re-deploys any pushes on main. So when deployment is ready, merge develop into main and vercel should auto deploy
+Work happens on `v2` because Vercel still auto-deploys `main` until cutover. After cutover, merge `v2` into `main`, remove `v2` from the deploy workflow, and delete the Vercel project (and `vercel.json`).
 
 ## Shoutouts
 This project would not have happended without the reddit user r/Fickle_Bed8196 [post](https://www.reddit.com/r/PacificCrestTrail/comments/1r24p0x) or work on [his app](https://www.reddit.com/r/PacificCrestTrail/comments/1r24p0x).

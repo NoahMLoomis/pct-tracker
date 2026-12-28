@@ -23,7 +23,12 @@
   the private Cloudflare R2 bucket `pct-tracker-backups` (bucket-scoped
   key); a manual backup landed in R2.
 - [ ] Step 4 — Cutover.
-  1. Walk through the Verification checklist below on staging.
+  1. ~~Staging walkthrough~~ — done 2026-12-28: register, login, Strava
+     link, photo update, tracker map, dashboard, password-reset email, and a
+     manual sync (`{"synced":1}`). Fixed along the way: auth redirects going
+     to `0.0.0.0` (`b3facf1`) and staging's `NEXT_PUBLIC_*` URLs (were
+     `http://` and `:8090`). The Strava app's callback domain is currently
+     `staging.pct-tracker.com`.
   2. ~~Daily sync timer~~ — done 2026-12-28: `deploy/pct-sync.{service,timer}`
      installed and enabled on the VPS; a manual run returned `{"synced":0}`.
      After cutover, delete the `crons` entry in `vercel.json` (or the whole
@@ -31,7 +36,10 @@
   3. Run `migrate:supabase` (without `--dev`) against production PocketBase
      (the staging DB is still empty: no users or photos copied yet).
   4. Point `pct-tracker.com` DNS at the VPS (it still points at Vercel) and
-     update `DOMAIN`/`NEXT_PUBLIC_*` URLs in the server's `.env`.
+     update `DOMAIN` and both `NEXT_PUBLIC_*` URLs in the server's `.env`
+     (`https://pct-tracker.com`, no port; they're baked in at build, so
+     redeploy after). Set the Strava app's callback domain back to
+     `pct-tracker.com`.
   5. Merge `v2` to `main` and remove `v2` from `.github/workflows/deploy.yml`.
   **Don't merge the branch to `main` before DNS points at the VPS** — Vercel
   would deploy code that has no PocketBase to talk to.
