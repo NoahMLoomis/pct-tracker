@@ -125,9 +125,9 @@ Production is one VPS running `docker-compose.yml` (Next.js, PocketBase, Caddy f
 
 **PocketBase admin UI**: `ssh -L 8090:127.0.0.1:8090 ubuntu@<server>`, then open http://localhost:8090/_/. The superuser is always reset to the `.env` credentials on container start.
 
-**Backups**: in the admin UI under Settings → Backups, enable auto backups (e.g. `0 3 * * *`, keep 7) and set S3 storage to an off-server bucket (Cloudflare R2 or Backblaze B2 free tiers are enough). Backups that stay on the VPS die with it. To restore, use the same page, or stop the stack and unzip a backup into `pb_data/`.
+**Backups**: in the admin UI under Settings → Backups, enable auto backups (e.g. `0 3 * * *`, keep 7) and set S3 storage to an off-server bucket (Cloudflare R2: free 10 GB and no egress fees, so restores cost nothing; Backblaze B2 also works). Backups that stay on the VPS die with it. To restore, use the same page, or stop the stack and unzip a backup into `pb_data/`.
 
-The cron sync endpoint (`/api/cron/sync`) can be triggered by any scheduler using the `CRON_SECRET` for auth.
+**Daily sync**: `setup.sh` installs `deploy/pct-sync.timer`, which calls `/api/cron/sync` at 00:00 UTC through Caddy with `CRON_SECRET`. Check it with `systemctl list-timers pct-sync.timer` and `journalctl -u pct-sync`; run it now with `sudo systemctl start pct-sync`. If you edit the unit files, re-run `setup.sh` (it copies them into `/etc/systemd/system`).
 
 ## Notes
 

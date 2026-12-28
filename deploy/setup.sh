@@ -32,4 +32,9 @@ systemctl restart ssh
 [ -d /opt/pct-tracker ] || git clone https://github.com/NoahMLoomis/pct-tracker.git /opt/pct-tracker
 chown -R deploy:deploy /opt/pct-tracker
 
+# Daily sync: copied (not linked) so the deploy user can't edit root's units.
+install -m 644 /opt/pct-tracker/deploy/pct-sync.service /opt/pct-tracker/deploy/pct-sync.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now pct-sync.timer
+
 echo "Done. Next: create /opt/pct-tracker/.env (see README → Deployment)."

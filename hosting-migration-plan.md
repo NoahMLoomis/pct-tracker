@@ -9,19 +9,31 @@
   `scripts/migrate-supabase-to-pocketbase.mjs` copies all data and photos
   (verified locally: every row and all 98 photos copied). Also added a local dev
   environment (`pnpm run dev:all`, `seed`, `db:reset`) — see the README.
-- [ ] Step 2 — Dockerfile + docker-compose (Next.js + PocketBase + Caddy).
-  Written (`Dockerfile`, `pocketbase.Dockerfile`, `docker-compose.yml`,
-  `Caddyfile`); app and PocketBase containers run locally; Caddy not yet tested with a real domain. Caddy exposes only `/api/files/*`
-  from PocketBase; the admin UI is reachable via SSH tunnel to 127.0.0.1:8090.
-- [ ] Step 3 — VPS provisioning, GitHub Actions deploy, PocketBase backups.
-  Written: `deploy/setup.sh`, `.github/workflows/deploy.yml`, runbook in
-  the README's Deployment section (backups use PocketBase's built-in S3 backups).
-  Manual steps left: order the OVH VPS-1 (Hillsboro), run setup, `.env`,
-  GitHub secrets, backup bucket.
-- [ ] Step 4 — Cutover: run `migrate:supabase` (without `--dev`) against
-  production PocketBase, point DNS at the VPS, move the cron to a systemd timer.
-  **Don't merge the branch to `main` before this** — Vercel would deploy code
-  that has no PocketBase to talk to.
+- [x] Step 2 — Dockerfile + docker-compose (Next.js + PocketBase + Caddy).
+  `Dockerfile`, `pocketbase.Dockerfile`, `docker-compose.yml`, `Caddyfile`.
+  Running on the VPS; Caddy got a Let's Encrypt cert for
+  `staging.pct-tracker.com`. Caddy exposes only `/api/files/*` from
+  PocketBase; the admin UI is reachable via SSH tunnel to 127.0.0.1:8090.
+- [x] Step 3 — VPS provisioning, GitHub Actions deploy, PocketBase backups.
+  Verified 2026-12-28: OVH VPS-1 ordered, `deploy/setup.sh` run,
+  `.env` in place, GitHub secrets set and the deploy workflow has deployed
+  `v2` to `https://staging.pct-tracker.com` (DNS for the staging subdomain
+  points at the VPS). SSH in as `ubuntu`; the `deploy` user only accepts
+  the GitHub Actions key. Backups: daily at 03:00 UTC, keep 7, stored in
+  the private Cloudflare R2 bucket `pct-tracker-backups` (bucket-scoped
+  key); a manual backup landed in R2.
+- [ ] Step 4 — Cutover.
+  1. Walk through the Verification checklist below on staging.
+  2. Daily sync timer: written (`deploy/pct-sync.{service,timer}`, installed
+     by `setup.sh`). Left: push `v2`, install it on the VPS, and trigger it
+     once by hand (`sudo systemctl start pct-sync`).
+  3. Run `migrate:supabase` (without `--dev`) against production PocketBase
+     (the staging DB is still empty: no users or photos copied yet).
+  4. Point `pct-tracker.com` DNS at the VPS (it still points at Vercel) and
+     update `DOMAIN`/`NEXT_PUBLIC_*` URLs in the server's `.env`.
+  5. Merge `v2` to `main` and remove `v2` from `.github/workflows/deploy.yml`.
+  **Don't merge the branch to `main` before DNS points at the VPS** — Vercel
+  would deploy code that has no PocketBase to talk to.
 
 ## Context
 

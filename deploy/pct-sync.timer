@@ -1,0 +1,9 @@
+[Unit]
+Description=Run PCT tracker sync daily (replaces the Vercel cron)
+
+[Timer]
+OnCalendar=*-*-* 00:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

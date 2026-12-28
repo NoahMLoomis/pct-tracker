@@ -1,0 +1,8 @@
+[Unit]
+Description=PCT tracker daily Strava sync
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/opt/pct-tracker/.env
+ExecStart=/usr/bin/curl -fsS --retry 3 -H "Authorization: Bearer ${CRON_SECRET}" https://${DOMAIN}/api/cron/sync
