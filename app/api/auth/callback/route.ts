@@ -1,8 +1,8 @@
 import { jwtVerify } from "jose";
 import { type NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
-import { createSession, sessionCookieOptions } from "@/lib/session";
 import { firstOrNull, getPb, upsertBy } from "@/lib/pocketbase/server";
+import { createSession, sessionCookieOptions } from "@/lib/session";
 import { withLogging } from "@/lib/with-logging";
 
 const SECRET = new TextEncoder().encode(
@@ -21,7 +21,9 @@ export const GET = withLogging(async (request: NextRequest) => {
 	const stateParam = request.nextUrl.searchParams.get("state");
 
 	if (!code) {
-		return NextResponse.redirect(new URL("/", request.nextUrl.origin));
+		return NextResponse.redirect(
+			new URL("/", process.env.NEXT_PUBLIC_BASE_URL),
+		);
 	}
 
 	const tokenRes = await fetch("https://www.strava.com/oauth/token", {
@@ -63,7 +65,7 @@ export const GET = withLogging(async (request: NextRequest) => {
 					return NextResponse.redirect(
 						new URL(
 							"/dashboard?error=strava_already_linked",
-							request.nextUrl.origin,
+							process.env.NEXT_PUBLIC_BASE_URL,
 						),
 					);
 				}
@@ -89,7 +91,7 @@ export const GET = withLogging(async (request: NextRequest) => {
 				);
 
 				return NextResponse.redirect(
-					new URL("/dashboard", request.nextUrl.origin),
+					new URL("/dashboard", process.env.NEXT_PUBLIC_BASE_URL),
 				);
 			}
 		} catch {
@@ -181,12 +183,14 @@ export const GET = withLogging(async (request: NextRequest) => {
 		}
 
 		userId = newUser.id;
-		await pb.collection("sync_state").create({ user_id: userId, status: "idle" });
+		await pb
+			.collection("sync_state")
+			.create({ user_id: userId, status: "idle" });
 	}
 
 	const token = await createSession(userId);
 	const response = NextResponse.redirect(
-		new URL("/dashboard", request.nextUrl.origin),
+		new URL("/dashboard", process.env.NEXT_PUBLIC_BASE_URL),
 	);
 	response.cookies.set(sessionCookieOptions(token));
 

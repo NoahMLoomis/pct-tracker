@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
 import { SignJWT } from "jose";
+import { type NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { withLogging } from "@/lib/with-logging";
 
@@ -7,10 +7,12 @@ const SECRET = new TextEncoder().encode(
 	process.env.SESSION_SECRET || "dev-secret-change-me",
 );
 
-export const GET = withLogging(async (request: NextRequest) => {
+export const GET = withLogging(async (_request: NextRequest) => {
 	const session = await getSession();
 	if (!session) {
-		return NextResponse.redirect(new URL("/login", request.nextUrl.origin));
+		return NextResponse.redirect(
+			new URL("/login", process.env.NEXT_PUBLIC_BASE_URL),
+		);
 	}
 
 	const state = await new SignJWT({
