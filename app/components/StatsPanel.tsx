@@ -80,10 +80,10 @@ export default function StatsPanel({ stats }: StatsPanelProps) {
 					</div>
 					<div className="flex flex-wrap items-baseline gap-2.5">
 						<div className="text-[26px] font-black text-stat-primary leading-none">
-							{fmtNumber(totalKm, 1)} km
+							{fmtNumber(totalMi, 1)} mi
 						</div>
 						<div className="text-sm text-stat-secondary font-bold">
-							{fmtNumber(totalMi, 1)} mi
+							{fmtNumber(totalKm, 1)} km
 						</div>
 					</div>
 					{isPosition && (
@@ -129,10 +129,10 @@ export default function StatsPanel({ stats }: StatsPanelProps) {
 							{isPosition ? "Avg Distance / Day" : "Avg Distance / Activity"}
 						</div>
 						<div className="text-base font-black text-stat-value leading-none">
-							{avgDistKm != null ? `${fmtNumber(avgDistKm, 1)} km` : "\u2014"}
+							{avgDistMi != null ? `${fmtNumber(avgDistMi, 1)} mi` : "\u2014"}
 						</div>
 						<div className="mt-1 text-[13px] text-stat-sub font-bold">
-							{avgDistMi != null ? `${fmtNumber(avgDistMi, 1)} mi` : ""}
+							{avgDistKm != null ? `${fmtNumber(avgDistKm, 1)} km` : ""}
 						</div>
 					</div>
 
@@ -141,10 +141,10 @@ export default function StatsPanel({ stats }: StatsPanelProps) {
 							Avg Speed
 						</div>
 						<div className="text-base font-black text-stat-value leading-none">
-							{avgKmh != null ? `${fmtNumber(avgKmh, 1)} km/h` : "\u2014"}
+							{avgMph != null ? `${fmtNumber(avgMph, 1)} mi/h` : "\u2014"}
 						</div>
 						<div className="mt-1 text-[13px] text-stat-sub font-bold">
-							{avgMph != null ? `${fmtNumber(avgMph, 1)} mi/h` : ""}
+							{avgKmh != null ? `${fmtNumber(avgKmh, 1)} km/h` : ""}
 						</div>
 					</div>
 				</div>
