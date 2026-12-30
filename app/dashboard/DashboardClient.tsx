@@ -474,6 +474,7 @@ export default function DashboardClient({
 						<input
 							type="text"
 							value={title}
+              maxLength={100}
 							onChange={(e) => setTitle(e.target.value)}
 							className={inputCls}
 						/>
