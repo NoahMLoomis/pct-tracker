@@ -2,7 +2,14 @@
 
 A multi-user Pacific Crest Trail tracker built with Next.js, PocketBase, and MapLibre. Sign up with email/password or connect your Strava account to get a live map of your PCT progress with stats, trail updates, email subscriptions for followers, and a shareable public tracker page.
 
-Most of this app was built in a weekend with Claude Code.
+
+## AI disclosure
+
+> [!NOTE]
+>
+> | [AI:W](http://0rwx.com) | AI:W  AI is used to write the code, but is manually reviewed and fixed by me manually            |
+> | ----------------------- | ------------------------------------------------------------------------------------------------ |
+
 
 ## Stack
 
