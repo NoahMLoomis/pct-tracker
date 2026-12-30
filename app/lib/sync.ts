@@ -1,12 +1,7 @@
 import { logger } from "./logger";
 import { distAlongTrailM, isNearPct, snapToTrail } from "./pct-filter";
 import { fetchActivities, refreshAccessToken } from "./strava";
-import {
-	deleteWhere,
-	firstOrNull,
-	getPb,
-	upsertBy,
-} from "./pocketbase/server";
+import { deleteWhere, firstOrNull, getPb, upsertBy } from "./pocketbase/server";
 
 export async function syncUser(
 	userId: string,

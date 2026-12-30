@@ -1,11 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getFurthestPosition } from "@/lib/progress";
-import {
-	firstOrNull,
-	getPb,
-	isoDate,
-	toUser,
-} from "@/lib/pocketbase/server";
+import { firstOrNull, getPb, isoDate, toUser } from "@/lib/pocketbase/server";
 import { withLogging } from "@/lib/with-logging";
 
 export const GET = withLogging(

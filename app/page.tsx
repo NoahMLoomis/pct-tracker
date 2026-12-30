@@ -96,10 +96,10 @@ export default function LandingPage() {
 				<section className="w-full max-w-[1120px] mx-auto px-6 py-16 md:py-12 grid md:grid-cols-[1fr_auto] items-center gap-16 md:gap-24">
 					<div className="max-w-[560px]">
 						<h1 className="text-[40px] md:text-[60px] leading-[1.05] font-medium tracking-[-0.03em] m-0">
-				      Track and share your PCT hike with friends and family			
+							Track and share your PCT hike with friends and family
 						</h1>
 						<p className="text-lg md:text-xl leading-[30px] text-muted mt-6 mb-0">
-              With optional strava syncing for automatic updates
+							With optional strava syncing for automatic updates
 						</p>
 						<div className="flex flex-wrap items-center gap-3 mt-10">
 							<Link

@@ -152,9 +152,14 @@ export const POST = withLogging(async (request: NextRequest) => {
 		}
 
 		// Fetch old photo_url so we can clean up storage if it changed
-		const existing = await firstOrNull(pb, "trail_updates", ownUpdate(body.id), {
-			fields: "id, photo_url",
-		});
+		const existing = await firstOrNull(
+			pb,
+			"trail_updates",
+			ownUpdate(body.id),
+			{
+				fields: "id, photo_url",
+			},
+		);
 
 		// An id that isn't this user's is a silent no-op, as before.
 		if (existing) {
@@ -190,9 +195,14 @@ export const POST = withLogging(async (request: NextRequest) => {
 		}
 
 		// Fetch photo_url before deleting so we can clean up storage
-		const existing = await firstOrNull(pb, "trail_updates", ownUpdate(body.id), {
-			fields: "id, photo_url",
-		});
+		const existing = await firstOrNull(
+			pb,
+			"trail_updates",
+			ownUpdate(body.id),
+			{
+				fields: "id, photo_url",
+			},
+		);
 
 		if (existing) {
 			try {
