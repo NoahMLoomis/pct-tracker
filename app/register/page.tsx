@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-const inputCls =
-	"block w-full mt-1 px-2.5 py-2 rounded-[10px] border border-line bg-card text-text";
+import { useState } from "react";
+import SiteHeader from "@/components/SiteHeader";
+import { btnPrimary, inputCls, labelCls } from "@/lib/ui";
 
 export default function RegisterPage() {
 	const router = useRouter();
@@ -46,27 +45,18 @@ export default function RegisterPage() {
 
 	return (
 		<>
-			<header className="sticky top-0 z-[1000] backdrop-blur-md bg-[rgba(11,14,17,0.75)] border-b border-line">
-				<div className="max-w-[980px] mx-auto px-4 flex items-center justify-between gap-3 py-3.5">
-					<Link
-						href="/"
-						className="font-[750] tracking-tight no-underline text-text"
-					>
-						PCT Tracker
-					</Link>
-				</div>
-			</header>
+			<SiteHeader />
 
-			<main className="max-w-[980px] mx-auto px-4 pt-12 pb-15">
+			<main className="max-w-[1120px] mx-auto px-6 pt-16 pb-24">
 				<div className="max-w-[420px] mx-auto">
-					<h1 className="text-2xl font-black mb-6 text-center">
+					<h1 className="text-[28px] leading-tight font-medium mb-8 text-center">
 						Create account
 					</h1>
 
-					<div className="bg-card border border-line rounded-2xl p-[18px]">
+					<div className="bg-card border border-line rounded-2xl p-6">
 						<form onSubmit={handleSubmit} className="grid gap-3">
 							<label>
-								<span className="text-muted text-xs">Display name *</span>
+								<span className={labelCls}>Display name *</span>
 								<input
 									type="text"
 									value={displayName}
@@ -76,12 +66,12 @@ export default function RegisterPage() {
 									autoComplete="name"
 									className={inputCls}
 								/>
-								<p className="text-muted text-xs mt-1">
+								<p className="text-faint text-[13px] mt-2">
 									Used on your public tracker page and to generate your URL.
 								</p>
 							</label>
 							<label>
-								<span className="text-muted text-xs">Email *</span>
+								<span className={labelCls}>Email *</span>
 								<input
 									type="email"
 									value={email}
@@ -92,7 +82,7 @@ export default function RegisterPage() {
 								/>
 							</label>
 							<label>
-								<span className="text-muted text-xs">Password *</span>
+								<span className={labelCls}>Password *</span>
 								<input
 									type="password"
 									value={password}
@@ -102,10 +92,12 @@ export default function RegisterPage() {
 									autoComplete="new-password"
 									className={inputCls}
 								/>
-								<p className="text-muted text-xs mt-1">Minimum 8 characters.</p>
+								<p className="text-faint text-[13px] mt-2">
+									Minimum 8 characters.
+								</p>
 							</label>
 							<label>
-								<span className="text-muted text-xs">Confirm password *</span>
+								<span className={labelCls}>Confirm password *</span>
 								<input
 									type="password"
 									value={confirm}
@@ -119,7 +111,7 @@ export default function RegisterPage() {
 							<button
 								type="submit"
 								disabled={loading}
-								className="inline-block no-underline px-5 py-2.5 rounded-full border border-[rgba(126,231,135,0.35)] text-text bg-[rgba(126,231,135,0.1)] hover:bg-[rgba(126,231,135,0.18)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+								className={`${btnPrimary} w-full`}
 							>
 								{loading ? "Creating account..." : "Create account"}
 							</button>

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
+import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
 
 export const metadata = {
 	title: "FAQ - PCT Tracker",
@@ -170,43 +172,28 @@ const faqs: { question: string; answer: ReactNode }[] = [
 export default function FAQPage() {
 	return (
 		<>
-			<header className="sticky top-0 z-[1000] backdrop-blur-md bg-[rgba(11,14,17,0.75)] border-b border-line">
-				<div className="max-w-[980px] mx-auto px-4 flex items-center justify-between gap-3 py-3.5 max-[540px]:flex-col max-[540px]:items-start">
-					<div>
-						<div className="font-[750] tracking-tight">PCT Tracker</div>
-					</div>
-					<nav className="flex gap-2 shrink-0">
-						<Link
-							href="/"
-							className="no-underline text-muted px-2.5 py-2 rounded-full border border-line bg-[rgba(17,22,28,0.35)]"
-						>
-							Home
-						</Link>
-						<Link
-							href="/login"
-							className="no-underline text-muted px-2.5 py-2 rounded-full border border-line bg-[rgba(17,22,28,0.35)]"
-						>
-							Login
-						</Link>
-					</nav>
-				</div>
-			</header>
+			<SiteHeader
+				links={[
+					{ href: "/", label: "Home" },
+					{ href: "/login", label: "Log in" },
+				]}
+			/>
 
-			<main className="max-w-[980px] mx-auto px-4 pt-10 pb-15">
-				<div className="max-w-[700px] mx-auto">
-					<h1 className="text-[28px] font-black mb-6">
-						Frequently Asked Questions
+			<main className="max-w-[1120px] mx-auto px-6 pt-16 pb-24">
+				<div className="max-w-[720px]">
+					<h1 className="text-[36px] leading-tight font-medium tracking-[-0.02em] m-0">
+						Frequently asked questions
 					</h1>
-					<div className="grid gap-2">
-						{faqs.map((faq, i) => (
+					<div className="mt-10 border-t border-line">
+						{faqs.map((faq) => (
 							<details
-								key={i}
-								className="group bg-card-light border border-line rounded-2xl overflow-hidden"
+								key={faq.question}
+								className="group border-b border-line"
 							>
-								<summary className="px-[18px] py-4 font-bold text-[15px] cursor-pointer list-none flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden after:content-['+'] after:text-xl after:font-normal after:text-muted after:shrink-0 after:transition-transform after:duration-200 group-open:after:content-['\2212']">
+								<summary className="py-5 text-base cursor-pointer list-none flex items-center justify-between gap-4 rounded-md hover:text-accent transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden after:content-['+'] after:font-mono after:text-lg after:text-faint after:shrink-0 group-open:after:content-['\2212']">
 									{faq.question}
 								</summary>
-								<div className="px-[18px] pb-4 text-[rgba(232,238,245,0.8)] leading-[1.7] text-sm">
+								<div className="pb-6 -mt-1 text-muted leading-[26px] text-[15px] max-w-[640px]">
 									{faq.answer}
 								</div>
 							</details>
@@ -215,18 +202,7 @@ export default function FAQPage() {
 				</div>
 			</main>
 
-			<footer className="border-t border-line text-muted text-xs py-[18px] pb-7 text-center">
-				<div className="max-w-[980px] mx-auto px-4">
-					PCT Tracker &middot;{" "}
-					<a
-						href="https://github.com/NoahMLoomis/pct-tracker"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						GitHub
-					</a>
-				</div>
-			</footer>
+			<SiteFooter />
 		</>
 	);
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import SiteHeader from "@/components/SiteHeader";
+import { cardCls } from "@/lib/ui";
 
 function UnsubscribeContent() {
 	const searchParams = useSearchParams();
@@ -22,7 +23,7 @@ function UnsubscribeContent() {
 	}, [token]);
 
 	return (
-		<div className="bg-card border border-line rounded-2xl p-[18px]">
+		<div className={cardCls}>
 			{status === "loading" && (
 				<p className="text-muted text-sm">Unsubscribing...</p>
 			)}
@@ -42,18 +43,18 @@ function UnsubscribeContent() {
 
 export default function UnsubscribePage() {
 	return (
-		<main className="max-w-[980px] mx-auto px-4 pt-12 pb-15">
-			<div className="max-w-[420px] mx-auto">
-				<h1 className="text-2xl font-black mb-6 text-center">Unsubscribe</h1>
-				<Suspense fallback={<p className="text-muted text-sm">Loading...</p>}>
-					<UnsubscribeContent />
-				</Suspense>
-				<p className="text-center mt-4 text-xs text-muted">
-					<Link href="/" className="text-accent">
-						PCT Tracker
-					</Link>
-				</p>
-			</div>
-		</main>
+		<>
+			<SiteHeader />
+			<main className="max-w-[1120px] mx-auto px-6 pt-16 pb-24">
+				<div className="max-w-[420px] mx-auto">
+					<h1 className="text-[28px] leading-tight font-medium mb-8 text-center">
+						Unsubscribe
+					</h1>
+					<Suspense fallback={<p className="text-muted text-sm">Loading...</p>}>
+						<UnsubscribeContent />
+					</Suspense>
+				</div>
+			</main>
+		</>
 	);
 }

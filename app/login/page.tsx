@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-const inputCls =
-	"block w-full mt-1 px-2.5 py-2 rounded-[10px] border border-line bg-card text-text";
+import { useState } from "react";
+import SiteHeader from "@/components/SiteHeader";
+import { btnPrimary, btnSecondary, inputCls, labelCls } from "@/lib/ui";
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -38,50 +37,30 @@ export default function LoginPage() {
 
 	return (
 		<>
-			<header className="sticky top-0 z-[1000] backdrop-blur-md bg-[rgba(11,14,17,0.75)] border-b border-line">
-				<div className="max-w-[980px] mx-auto px-4 flex items-center justify-between gap-3 py-3.5">
-					<Link
-						href="/"
-						className="font-[750] tracking-tight no-underline text-text"
-					>
-						PCT Tracker
-					</Link>
-					<nav className="flex gap-2 shrink-0">
-						<Link
-							href="/faq"
-							className="no-underline text-muted px-2.5 py-2 rounded-full border border-line bg-[rgba(17,22,28,0.35)]"
-						>
-							FAQ
-						</Link>
-					</nav>
-				</div>
-			</header>
+			<SiteHeader links={[{ href: "/faq", label: "FAQ" }]} />
 
-			<main className="max-w-[980px] mx-auto px-4 pt-12 pb-15">
+			<main className="max-w-[1120px] mx-auto px-6 pt-16 pb-24">
 				<div className="max-w-[420px] mx-auto">
-					<h1 className="text-2xl font-black mb-6 text-center">Sign in</h1>
+					<h1 className="text-[28px] leading-tight font-medium mb-8 text-center">
+						Sign in
+					</h1>
 
-					<div className="bg-card border border-line w-full rounded-2xl p-[18px] mb-3.5">
-						<div className="font-bold mb-3">Continue with Strava</div>
-						<a
-							href="/api/auth/strava"
-							className="inline-block text-center no-underline w-full px-5 py-2.5 rounded-full border border-[rgba(126,231,135,0.35)] text-white bg-[rgba(126,231,135,0.1)] hover:bg-[rgba(126,231,135,0.18)] cursor-pointer no-underline"
-						>
-							Connect Strava
+					<div className="bg-card border border-line rounded-2xl p-6">
+						<a href="/api/auth/strava" className={`${btnSecondary} w-full`}>
+							Continue with Strava
 						</a>
-					</div>
 
-					<div className="flex items-center gap-3 my-3.5">
-						<div className="flex-1 border-t border-line" />
-						<span className="text-muted text-xs">or</span>
-						<div className="flex-1 border-t border-line" />
-					</div>
+						<div className="flex items-center gap-3 my-6">
+							<div className="flex-1 border-t border-line" />
+							<span className="text-[13px] text-faint">
+								or sign in with email
+							</span>
+							<div className="flex-1 border-t border-line" />
+						</div>
 
-					<div className="bg-card border border-line rounded-2xl p-[18px]">
-						<div className="font-bold mb-3">Sign in with email</div>
-						<form onSubmit={handleSubmit} className="grid gap-3">
+						<form onSubmit={handleSubmit} className="grid gap-4">
 							<label>
-								<span className="text-muted text-xs">Email</span>
+								<span className={labelCls}>Email</span>
 								<input
 									type="email"
 									value={email}
@@ -92,7 +71,7 @@ export default function LoginPage() {
 								/>
 							</label>
 							<label>
-								<span className="text-muted text-xs">Password</span>
+								<span className={labelCls}>Password</span>
 								<input
 									type="password"
 									value={password}
@@ -106,12 +85,12 @@ export default function LoginPage() {
 							<button
 								type="submit"
 								disabled={loading}
-								className="inline-block no-underline px-5 py-2.5 rounded-full border border-[rgba(126,231,135,0.35)] text-text bg-[rgba(126,231,135,0.1)] hover:bg-[rgba(126,231,135,0.18)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+								className={`${btnPrimary} w-full mt-2`}
 							>
-								{loading ? "Signing in..." : "Sign in"}
+								{loading ? "Signing in…" : "Sign in"}
 							</button>
 						</form>
-						<div className="flex justify-between mt-4 text-xs text-muted">
+						<div className="flex justify-between mt-6 text-[13px]">
 							<Link href="/register" className="text-accent">
 								Create account
 							</Link>

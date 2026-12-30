@@ -1,6 +1,6 @@
-import { firstOrNull, getPb, toUser } from "@/lib/pocketbase/server";
-import TrackerHeader from "@/components/TrackerHeader";
 import { notFound } from "next/navigation";
+import TrackerHeader from "@/components/TrackerHeader";
+import { firstOrNull, getPb, toUser } from "@/lib/pocketbase/server";
 
 export default async function TrackerLayout({
 	children,
@@ -28,9 +28,7 @@ export default async function TrackerLayout({
 				displayName={user.display_name}
 				lighterpackUrl={user.lighterpack_url}
 			/>
-			<main className="lg:max-w-5/6 max-w-[980px] mx-auto px-4">
-				{children}
-			</main>
+			<main className="max-w-[1120px] mx-auto px-6 pt-6 pb-16">{children}</main>
 		</>
 	);
 }

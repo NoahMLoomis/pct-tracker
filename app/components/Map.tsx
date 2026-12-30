@@ -3,6 +3,7 @@
 import { useRef, useEffect } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { escapeHtml } from "@/lib/html";
 import type { TrailUpdate } from "@/lib/types";
 
 function createBlinkMarkerEl(): HTMLDivElement {
@@ -380,9 +381,9 @@ export default function MapView({ slug, updates }: MapProps) {
 				maxWidth: "280px",
 			}).setHTML(
 				`<div class="pct-popup">
-            <div class="pct-popup-title">${u.title}</div>
-            <div style="margin-top:6px;font-size:13px;color:rgba(255,255,255,.7)">${snippet}</div>
-            <a href="/tracker/${slug}/updates#${u.id}" style="display:inline-block;margin-top:8px;font-size:13px;color:#7ee787">Read more</a>
+            <div class="pct-popup-title">${escapeHtml(u.title)}</div>
+            <div style="margin-top:6px;font-size:13px;color:rgba(255,255,255,.7)">${escapeHtml(snippet)}</div>
+            <a href="/tracker/${encodeURIComponent(slug)}/updates#${encodeURIComponent(u.id)}" style="display:inline-block;margin-top:8px;font-size:13px;color:#7ee787">Read more</a>
           </div>`,
 			);
 

@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-
-const inputCls =
-	"block w-full mt-1 px-2.5 py-2 rounded-[10px] border border-line bg-card text-text";
+import { Suspense, useState } from "react";
+import SiteHeader from "@/components/SiteHeader";
+import { btnPrimary, inputCls, labelCls } from "@/lib/ui";
 
 function ResetPasswordForm() {
 	const router = useRouter();
@@ -67,7 +66,7 @@ function ResetPasswordForm() {
 	return (
 		<form onSubmit={handleSubmit} className="grid gap-3">
 			<label>
-				<span className="text-muted text-xs">New password</span>
+				<span className={labelCls}>New password</span>
 				<input
 					type="password"
 					value={password}
@@ -77,10 +76,10 @@ function ResetPasswordForm() {
 					autoComplete="new-password"
 					className={inputCls}
 				/>
-				<p className="text-muted text-xs mt-1">Minimum 8 characters.</p>
+				<p className="text-faint text-[13px] mt-2">Minimum 8 characters.</p>
 			</label>
 			<label>
-				<span className="text-muted text-xs">Confirm new password</span>
+				<span className={labelCls}>Confirm new password</span>
 				<input
 					type="password"
 					value={confirm}
@@ -94,7 +93,7 @@ function ResetPasswordForm() {
 			<button
 				type="submit"
 				disabled={loading}
-				className="inline-block no-underline px-5 py-2.5 rounded-full border border-[rgba(126,231,135,0.35)] text-text bg-[rgba(126,231,135,0.1)] hover:bg-[rgba(126,231,135,0.18)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+				className={`${btnPrimary} w-full`}
 			>
 				{loading ? "Updating..." : "Set new password"}
 			</button>
@@ -105,23 +104,14 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
 	return (
 		<>
-			<header className="sticky top-0 z-[1000] backdrop-blur-md bg-[rgba(11,14,17,0.75)] border-b border-line">
-				<div className="max-w-[980px] mx-auto px-4 flex items-center justify-between gap-3 py-3.5">
-					<Link
-						href="/"
-						className="font-[750] tracking-tight no-underline text-text"
-					>
-						PCT Tracker
-					</Link>
-				</div>
-			</header>
+			<SiteHeader />
 
-			<main className="max-w-[980px] mx-auto px-4 pt-12 pb-15">
+			<main className="max-w-[1120px] mx-auto px-6 pt-16 pb-24">
 				<div className="max-w-[420px] mx-auto">
-					<h1 className="text-2xl font-black mb-6 text-center">
+					<h1 className="text-[28px] leading-tight font-medium mb-8 text-center">
 						Set new password
 					</h1>
-					<div className="bg-card border border-line rounded-2xl p-[18px]">
+					<div className="bg-card border border-line rounded-2xl p-6">
 						<Suspense
 							fallback={<p className="text-muted text-sm">Loading...</p>}
 						>

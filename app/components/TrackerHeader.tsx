@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { navLinkCls } from "@/lib/ui";
 
 interface TrackerHeaderProps {
 	slug: string;
@@ -23,25 +24,23 @@ export default function TrackerHeader({
 	];
 
 	return (
-		<header className="sticky top-0 z-[1000] backdrop-blur-md bg-[rgba(11,14,17,0.75)] border-b border-line">
-			<div className="max-w-[980px] mx-auto px-4 flex items-center justify-between gap-3 py-3.5 max-[540px]:flex-col max-[540px]:items-start">
-				<div>
-					<Link
-						href={base}
-						className="font-[750] tracking-tight"
-						style={{ color: "inherit", textDecoration: "none" }}
-					>
-						{displayName}&apos;s PCT Tracker
-					</Link>
-				</div>
+		<header className="border-b border-line">
+			<div className="max-w-[1120px] mx-auto px-6 min-h-16 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+				<Link
+					href={base}
+					className="text-[17px] font-medium text-text no-underline hover:no-underline"
+				>
+					{displayName}&apos;s PCT Tracker
+				</Link>
 
-				<div className="flex items-center gap-4 shrink-0">
-					<nav className="flex gap-2">
+				<div className="flex items-center gap-4">
+					<nav className="flex items-center gap-1">
 						{tabs.map((t) => (
 							<Link
 								key={t.href}
 								href={t.href}
-								className={`no-underline text-muted px-2.5 py-2 rounded-full border border-line bg-[rgba(17,22,28,0.35)] ${pathname === t.href ? "!text-text !border-[rgba(126,231,135,0.35)] shadow-[inset_0_0_0_1px_rgba(126,231,135,0.25)]" : ""}`}
+								aria-current={pathname === t.href ? "page" : undefined}
+								className={`${navLinkCls} px-3 aria-[current=page]:text-text aria-[current=page]:bg-chip`}
 							>
 								{t.label}
 							</Link>
@@ -51,7 +50,7 @@ export default function TrackerHeader({
 								href={`https://lighterpack.com/r/${lighterpackUrl}`}
 								target="_blank"
 								rel="noopener noreferrer"
-								className="no-underline text-muted px-2.5 py-2 rounded-full border border-line bg-[rgba(17,22,28,0.35)]"
+								className={`${navLinkCls} px-3`}
 							>
 								Gear
 							</a>
@@ -59,7 +58,7 @@ export default function TrackerHeader({
 					</nav>
 					<a
 						href="mailto:noah.loomis@me.com"
-						className="no-underline text-sm text-[rgba(232,238,245,0.4)] hover:text-[rgba(232,238,245,0.65)] transition-colors"
+						className={`${navLinkCls} text-faint`}
 					>
 						Report a bug
 					</a>

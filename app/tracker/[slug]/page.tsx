@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import StatsPanel from "@/components/StatsPanel";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import InsightsPanel from "@/components/InsightsPanel";
+import StatsPanel from "@/components/StatsPanel";
 import type { TrailStats, TrailUpdate } from "@/lib/types";
 
 const MapView = dynamic(() => import("@/components/Map"), { ssr: false });
@@ -29,7 +29,7 @@ export default function TrackerPage() {
 	return (
 		<>
 			<MapView slug={slug} updates={updates} />
-			<div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
 				<StatsPanel stats={stats} />
 				<InsightsPanel stats={stats} />
 			</div>

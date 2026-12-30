@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { TrailUpdate } from "@/lib/types";
+import { btnPrimary, cardCls, inputCls } from "@/lib/ui";
 
 function fmtDate(ts: string) {
 	try {
@@ -49,18 +50,19 @@ function SubscribeForm({ slug }: { slug: string }) {
 
 	if (status === "done") {
 		return (
-			<div className="bg-card border border-line rounded-2xl p-[18px]">
-				<p className="text-sm">
-					You're subscribed! You'll get an email when new updates are posted.
+			<div className={cardCls}>
+				<p className="text-sm m-0">
+					You&apos;re subscribed. You&apos;ll get an email when new updates are
+					posted.
 				</p>
 			</div>
 		);
 	}
 
 	return (
-		<div className="bg-card border border-line rounded-2xl p-[18px]">
-			<div className="font-bold mb-1">Get email updates</div>
-			<p className="text-muted text-xs mb-3">
+		<div className={cardCls}>
+			<h2 className="text-base font-medium m-0">Get email updates</h2>
+			<p className="text-muted text-[13px] leading-5 mt-2 mb-4">
 				Enter your email to be notified when new trail updates are posted.
 			</p>
 			<form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
@@ -70,17 +72,18 @@ function SubscribeForm({ slug }: { slug: string }) {
 					onChange={(e) => setEmail(e.target.value)}
 					required
 					placeholder="you@example.com"
-					className="flex-1 min-w-[160px] px-2.5 py-2 rounded-[10px] border border-line bg-[rgba(255,255,255,0.04)] text-text text-sm"
+					aria-label="Email"
+					className={`${inputCls} mt-0 flex-1 min-w-[160px] text-sm`}
 				/>
 				<button
 					type="submit"
 					disabled={status === "loading"}
-					className="px-4 py-2 rounded-[10px] border border-[rgba(126,231,135,0.35)] text-text bg-[rgba(126,231,135,0.1)] hover:bg-[rgba(126,231,135,0.18)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm shrink-0"
+					className={`${btnPrimary} shrink-0`}
 				>
-					{status === "loading" ? "..." : "Subscribe"}
+					{status === "loading" ? "Subscribing…" : "Subscribe"}
 				</button>
 			</form>
-			{error && <p className="text-xs text-danger mt-2">{error}</p>}
+			{error && <p className="text-[13px] text-danger mt-2 mb-0">{error}</p>}
 		</div>
 	);
 }
@@ -106,63 +109,58 @@ export default function UpdatesPage() {
 			.catch(() => setUpdates([]));
 	}, [slug]);
 
-	if (updates === null) {
-		return (
-			<div className="max-w-[760px] mx-auto px-4 py-4">
-				<div className="mb-3.5 bg-card border border-line rounded-2xl px-4 py-3.5 text-[22px] font-[850] tracking-[0.2px]">
-					Trail Updates
-				</div>
-				<div className="bg-card border border-line rounded-2xl p-[18px]">
-					<div className="text-muted">Loading...</div>
-				</div>
-			</div>
-		);
-	}
+	const title = (
+		<h1 className="text-[28px] leading-tight font-medium tracking-[-0.01em] m-0">
+			Trail updates
+		</h1>
+	);
 
 	return (
-		<div className="w-full mx-auto px-4 py-4">
-			<div className="flex flex-col lg:flex-row gap-3.5 items-start">
-				<div className="flex-1 w-full min-w-0 grid gap-3.5">
-					<div className="bg-card border border-line rounded-2xl px-4 py-3.5 text-[22px] font-[850] tracking-[0.2px]">
-						Trail Updates
-					</div>
-					{updates.length === 0 ? (
-						<div className="bg-card border border-line rounded-2xl p-[18px]">
-							<div className="text-muted">
-								No trail updates yet. Check back soon!
-							</div>
-						</div>
-					) : (
-						updates.map((u) => (
-							<div
+		<div className="grid lg:grid-cols-[1fr_340px] gap-x-16 gap-y-8 items-start pt-4">
+			<div className="min-w-0">
+				{title}
+				{updates === null ? (
+					<p className="text-muted mt-8">Loading…</p>
+				) : updates.length === 0 ? (
+					<p className="text-muted mt-8">No trail updates yet</p>
+				) : (
+					<ol className="list-none m-0 p-0 mt-8 border-t border-line">
+						{updates.map((u) => (
+							<li
 								key={u.id}
 								id={u.id}
-								className="bg-card-light border border-line rounded-2xl px-4 py-3.5 shadow-[0_10px_30px_rgba(0,0,0,0.18)] overflow-hidden min-w-0"
+								className="py-8 border-b border-line min-w-0 scroll-mt-6"
 							>
-								<div className="text-lg font-black text-[rgba(232,238,245,0.95)] mb-1.5">
+								<time
+									dateTime={u.created_at}
+									className="font-mono text-[13px] text-faint"
+								>
 									{fmtDate(u.created_at)}
-								</div>
-								<div className="font-bold text-lg mt-1">{u.title}</div>
-								<div className="text-[rgba(232,238,245,0.88)] leading-relaxed mt-2.5 whitespace-pre-wrap break-words">
+								</time>
+								<h2 className="text-xl font-medium leading-tight mt-2 mb-0">
+									{u.title}
+								</h2>
+								<p className="text-muted text-[15px] leading-[26px] mt-3 mb-0 whitespace-pre-wrap break-words max-w-[640px]">
 									{u.body}
-								</div>
+								</p>
 								{u.photo_url && (
-									<div className="relative mt-3.5 w-full max-w-lg mx-auto aspect-[4/3]">
+									<div className="relative mt-6 w-full max-w-[640px] aspect-[4/3]">
 										<Image
 											src={u.photo_url}
 											alt={u.title}
 											fill
+											sizes="(max-width: 700px) 100vw, 640px"
 											className="rounded-xl border border-line object-cover"
 										/>
 									</div>
 								)}
-							</div>
-						))
-					)}
-				</div>
-				<div className="w-full lg:w-[340px] lg:sticky lg:top-4 shrink-0 order-first lg:order-last">
-					<SubscribeForm slug={slug} />
-				</div>
+							</li>
+						))}
+					</ol>
+				)}
+			</div>
+			<div className="lg:sticky lg:top-6 order-first lg:order-last">
+				<SubscribeForm slug={slug} />
 			</div>
 		</div>
 	);

@@ -1,16 +1,20 @@
 "use client";
 
+import imageCompression from "browser-image-compression";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
-import imageCompression from "browser-image-compression";
 import type { SyncState, TrailUpdate, User } from "@/lib/types";
+import {
+	btnDanger,
+	btnPrimary,
+	btnSecondary,
+	inputCls,
+	labelCls,
+} from "@/lib/ui";
 
 const LocationPicker = dynamic(() => import("@/components/LocationPicker"), {
 	ssr: false,
 });
-
-const inputCls =
-	"block w-full mt-1 px-2.5 py-2 rounded-[10px] border border-line bg-card text-text";
 
 interface DashboardClientProps {
 	user: User;
@@ -66,7 +70,7 @@ export default function DashboardClient({
 		setSaveError(null);
 		setSyncResult(null);
 		if (hikeStartDate.length <= 0) {
-			setSaveError("hike start date required.");
+			setSaveError("Hike start date is required.");
 			return;
 		}
 		setSaving(true);
@@ -104,7 +108,7 @@ export default function DashboardClient({
 					const syncData = await syncRes.json();
 					if (syncRes.ok) {
 						setSyncResult(
-							`Saved & synced! ${syncData.added} new activities added.`,
+							`Saved and synced. ${syncData.added} new activities added.`,
 						);
 					} else {
 						setSyncResult(`Saved, but sync failed: ${syncData.error}`);
@@ -289,20 +293,17 @@ export default function DashboardClient({
 		}
 	};
 
-	const dirBtnCls = (active: boolean) =>
-		`inline-block no-underline px-5 py-2.5 rounded-full border cursor-pointer font-semibold ${
-			active
-				? "bg-accent text-[#0d1117] border-accent font-bold"
-				: "bg-card text-text border-line"
-		}`;
+	const dirBtnCls = (active: boolean) => (active ? btnPrimary : btnSecondary);
 
 	return (
-		<div className="grid gap-3.5 max-w-[600px]">
-			<div className="bg-card border border-line rounded-2xl p-[18px]">
+		<div className="grid gap-4 max-w-[640px]">
+			<div className="bg-card border border-line rounded-2xl p-6">
 				<p className="mt-2">
 					<strong>{user.display_name}</strong>
 				</p>
-				{user.email && <p className="text-muted text-xs mt-1">{user.email}</p>}
+				{user.email && (
+					<p className="text-faint text-[13px] mt-2">{user.email}</p>
+				)}
 				<p className="mt-3">
 					Public tracker url:{" "}
 					<a
@@ -315,12 +316,12 @@ export default function DashboardClient({
 				</p>
 			</div>
 
-			<div className="bg-card border border-line rounded-2xl p-[18px]">
-				<div className="font-bold mb-1.5">Settings</div>
-				<div className="grid gap-3 mt-3">
+			<div className="bg-card border border-line rounded-2xl p-6">
+				<h2 className="text-base font-medium m-0">Settings</h2>
+				<div className="grid gap-4 mt-4">
 					<div>
-						<span className="text-muted text-xs">Direction *</span>
-						<div className="flex gap-2 mt-1.5">
+						<span className={labelCls}>Direction *</span>
+						<div className="flex gap-2 mt-2">
 							<button
 								type="button"
 								onClick={() => setDirection("NOBO")}
@@ -338,7 +339,7 @@ export default function DashboardClient({
 						</div>
 					</div>
 					<label>
-						<span className="text-muted text-xs">Hike Start Date *</span>
+						<span className={labelCls}>Hike start date *</span>
 						<input
 							type="date"
 							value={hikeStartDate}
@@ -346,26 +347,26 @@ export default function DashboardClient({
 							onChange={(e) => setHikeStartDate(e.target.value)}
 							className={inputCls}
 						/>
-						<p className="text-muted text-xs mt-1.5 leading-relaxed">
+						<p className="text-faint text-[13px] leading-5 mt-2 mb-0">
 							Activities will be synced from this date until the end date (or 6
 							months after if no end date is set).
 						</p>
 					</label>
 					<label>
-						<span className="text-muted text-xs">Hike End Date</span>
+						<span className={labelCls}>Hike end date</span>
 						<input
 							type="date"
 							value={hikeEndDate}
 							onChange={(e) => setHikeEndDate(e.target.value)}
 							className={inputCls}
 						/>
-						<p className="text-muted text-xs mt-1.5 leading-relaxed">
+						<p className="text-faint text-[13px] leading-5 mt-2 mb-0">
 							Optional. Leave blank to default to 6 months after the start date.
 						</p>
 					</label>
 					<div>
 						<label>
-							<span className="text-muted text-xs">Lighterpack code</span>
+							<span className={labelCls}>Lighterpack code</span>
 							<input
 								type="text"
 								value={lighterpackUrl}
@@ -374,7 +375,7 @@ export default function DashboardClient({
 								className={inputCls}
 							/>
 						</label>
-						<p className="text-muted text-xs mt-1.5 leading-relaxed">
+						<p className="text-faint text-[13px] leading-5 mt-2 mb-0">
 							To get your shareable link, open your list on lighterpack.com,
 							hover over the <strong className="text-text">Share</strong> button
 							in the top-right, and copy the code after the{" "}
@@ -386,7 +387,7 @@ export default function DashboardClient({
 					</div>
 					<div className="mt-1 grid gap-3">
 						<label>
-							<span className="text-muted text-xs">URL Slug</span>
+							<span className={labelCls}>URL slug</span>
 							<input
 								type="text"
 								value={slug}
@@ -397,7 +398,7 @@ export default function DashboardClient({
 								className={inputCls}
 							/>
 						</label>
-						<p className="text-muted text-xs mt-1.5">
+						<p className="text-faint text-[13px] leading-5 mt-2 mb-0">
 							Your public tracker URL: {process.env.NEXT_PUBLIC_BASE_URL}
 							/tracker/
 							<strong className="text-text">{slug || "your-slug"}</strong>
@@ -408,25 +409,26 @@ export default function DashboardClient({
 						type="button"
 						onClick={handleSave}
 						disabled={saving || hikeStartDate.length <= 0 || syncing}
-						className="inline-block no-underline px-5 py-2.5 rounded-full border border-[rgba(126,231,135,0.35)] text-text bg-[rgba(126,231,135,0.1)] hover:bg-[rgba(126,231,135,0.18)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed justify-self-start"
+						className={`${btnPrimary} w-full`}
 					>
-						{saving ? "Saving..." : "Save Settings"}
+						{saving ? "Saving…" : "Save settings"}
 					</button>
 					{saveError && <p className="text-sm text-danger">{saveError}</p>}
 				</div>
 			</div>
 
-			<div className="bg-card border border-line rounded-2xl p-[18px]">
-				<div className="font-bold mb-1.5">Strava</div>
+			<div className="bg-card border border-line rounded-2xl p-6">
+				<h2 className="text-base font-medium m-0">Strava</h2>
 				{user.strava_athlete_id != null ? (
-					<div className="grid gap-3 mt-3">
+					<div className="grid gap-4 mt-4">
 						<p className="text-sm">
-							<span className="inline-block px-2 py-0.5 rounded-full bg-[rgba(126,231,135,0.12)] border border-[rgba(126,231,135,0.3)] text-accent text-xs mr-2">
+							<span className="inline-flex items-center gap-2 mr-3 text-text">
+								<span className="size-2 rounded-full bg-accent" />
 								Connected
 							</span>
 							Athlete ID: {user.strava_athlete_id}
 						</p>
-						<p className="text-muted text-xs leading-relaxed">
+						<p className="text-faint text-[13px] leading-5 mt-2 mb-0">
 							Your Strava activities are synced automatically. You can also
 							trigger a manual sync below.
 						</p>
@@ -434,14 +436,12 @@ export default function DashboardClient({
 							type="button"
 							onClick={handleManualSync}
 							disabled={syncing || saving}
-							className="inline-block no-underline px-5 py-2.5 rounded-full border border-[rgba(126,231,135,0.35)] text-text bg-[rgba(126,231,135,0.1)] hover:bg-[rgba(126,231,135,0.18)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed justify-self-start"
+							className={`${btnSecondary} justify-self-start`}
 						>
-							{syncing
-								? "Syncing... this could take a few minutes"
-								: "Sync Strava"}
+							{syncing ? "Syncing… this can take a few minutes" : "Sync now"}
 						</button>
 						{syncResult && <p className="text-sm">{syncResult}</p>}
-						<p className="text-muted text-xs">
+						<p className={labelCls}>
 							Last sync: {syncState?.last_sync_at || "Never"}
 							{syncState?.status && syncState.status !== "idle"
 								? ` (${syncState.status})`
@@ -449,28 +449,28 @@ export default function DashboardClient({
 						</p>
 					</div>
 				) : (
-					<div className="grid gap-3 mt-3">
-						<p className="text-muted text-xs leading-relaxed">
+					<div className="grid gap-4 mt-4">
+						<p className="text-faint text-[13px] leading-5 mt-2 mb-0">
 							Link your Strava account to automatically sync PCT activities and
 							get accurate distance, elevation, and speed stats.
 						</p>
 						<a
 							href="/api/auth/strava/link"
-							className="inline-block no-underline px-5 py-2.5 rounded-full border border-[rgba(252,76,2,0.4)] text-text bg-[rgba(252,76,2,0.1)] hover:bg-[rgba(252,76,2,0.18)] cursor-pointer justify-self-start"
+							className={`${btnSecondary} justify-self-start`}
 						>
-							Link Strava Account
+							Link Strava account
 						</a>
 					</div>
 				)}
 			</div>
 
-			<div className="bg-card border border-line rounded-2xl p-[18px]">
-				<div className="font-bold mb-1.5">
-					{editingId ? "Edit Update" : "New Trail Update"}
-				</div>
-				<div className="grid gap-3 mt-3">
+			<div className="bg-card border border-line rounded-2xl p-6">
+				<h2 className="text-base font-medium m-0">
+					{editingId ? "Edit update" : "New trail update"}
+				</h2>
+				<div className="grid gap-4 mt-4">
 					<label>
-						<span className="text-muted text-xs">Title *</span>
+						<span className={labelCls}>Title *</span>
 						<input
 							type="text"
 							value={title}
@@ -479,7 +479,7 @@ export default function DashboardClient({
 						/>
 					</label>
 					<label>
-						<span className="text-muted text-xs">
+						<span className={labelCls}>
 							Body *{" "}
 							<span className={body.length > 500 ? "text-danger" : ""}>
 								({body.length}/500)
@@ -507,11 +507,11 @@ export default function DashboardClient({
 								}}
 								className="accent-accent"
 							/>
-							<span className="text-muted text-xs">Add location</span>
+							<span className={labelCls}>Add location</span>
 						</label>
 						{addLocation && (
 							<>
-								<p className="text-muted text-xs mt-1.5">
+								<p className="text-faint text-[13px] leading-5 mt-2 mb-0">
 									Click the map to drop a pin.
 								</p>
 								<LocationPicker
@@ -537,7 +537,7 @@ export default function DashboardClient({
 							<div className="mt-2 relative inline-block">
 								<img
 									src={photoPreview}
-									alt="Update photo"
+									alt="Selected for this update"
 									className="max-h-48 rounded-lg border border-line object-cover"
 								/>
 								<button
@@ -557,7 +557,7 @@ export default function DashboardClient({
 							<button
 								type="button"
 								onClick={() => photoInputRef.current?.click()}
-								className="mt-1 flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-line bg-card text-muted text-sm cursor-pointer hover:border-accent"
+								className={`${btnSecondary} mt-2 justify-self-start text-muted`}
 							>
 								Add photo
 							</button>
@@ -568,19 +568,19 @@ export default function DashboardClient({
 							type="button"
 							onClick={handleUpdateSubmit}
 							disabled={updSaving || !title.trim() || !body.trim()}
-							className="inline-block no-underline px-5 py-2.5 rounded-full border border-[rgba(126,231,135,0.35)] text-text bg-[rgba(126,231,135,0.1)] hover:bg-[rgba(126,231,135,0.18)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+							className={`${btnPrimary} w-full`}
 						>
 							{updSaving
 								? "Saving..."
 								: editingId
-									? "Save Changes"
-									: "Post Update"}
+									? "Save changes"
+									: "Post update"}
 						</button>
 						{editingId && (
 							<button
 								type="button"
 								onClick={resetUpdateForm}
-								className="inline-block px-5 py-2.5 rounded-full bg-card border border-line cursor-pointer"
+								className={btnSecondary}
 							>
 								Cancel
 							</button>
@@ -590,8 +590,10 @@ export default function DashboardClient({
 				</div>
 
 				{updates.length > 0 && (
-					<div className="mt-5 border-t border-line pt-4">
-						<div className="text-muted text-xs mb-2.5">Your Updates</div>
+					<div className="mt-6 border-t border-line pt-6">
+						<h3 className="text-[13px] font-normal text-muted m-0 mb-3">
+							Your updates
+						</h3>
 						<div className="grid gap-2.5">
 							{updates.map((u) => (
 								<div
@@ -600,14 +602,14 @@ export default function DashboardClient({
 								>
 									<div className="flex justify-between items-start gap-2">
 										<div>
-											<div className="font-bold">{u.title}</div>
+											<div className="font-medium">{u.title}</div>
 											<div className="text-muted text-xs mt-0.5">
 												{u.created_at.slice(0, 10)}
 												{u.lat != null &&
 													u.lon != null &&
 													" \u00B7 Has location"}
 											</div>
-											<div className="text-muted text-xs mt-1">
+											<div className="text-faint text-[13px] mt-2">
 												{u.body.length > 120
 													? `${u.body.slice(0, 120)}...`
 													: u.body}
@@ -637,24 +639,24 @@ export default function DashboardClient({
 				)}
 			</div>
 
-			<div className="bg-card border border-[rgba(248,81,73,0.3)] rounded-2xl p-[18px]">
-				<div className="font-bold mb-1.5 text-danger">Danger Zone</div>
+			<div className="bg-card border border-[rgba(229,72,77,0.3)] rounded-2xl p-6">
+				<div className="font-medium mb-1.5 text-danger">Danger zone</div>
 				{!confirmDelete ? (
-					<div className="grid gap-3 mt-3">
-						<p className="text-muted text-xs leading-relaxed">
+					<div className="grid gap-4 mt-4">
+						<p className="text-faint text-[13px] leading-5 mt-2 mb-0">
 							Permanently delete your account, all trail updates, stats, and
 							subscriber data. This cannot be undone.
 						</p>
 						<button
 							type="button"
 							onClick={() => setConfirmDelete(true)}
-							className="inline-block px-5 py-2.5 rounded-full border border-[rgba(248,81,73,0.4)] text-danger bg-[rgba(248,81,73,0.08)] hover:bg-[rgba(248,81,73,0.15)] cursor-pointer justify-self-start"
+							className={`${btnDanger} justify-self-start`}
 						>
-							Delete Account
+							Delete account
 						</button>
 					</div>
 				) : (
-					<div className="grid gap-3 mt-3">
+					<div className="grid gap-4 mt-4">
 						<p className="text-sm leading-relaxed">
 							Are you sure? This will permanently delete your account and all
 							associated data.
@@ -664,7 +666,7 @@ export default function DashboardClient({
 								type="button"
 								onClick={handleDeleteAccount}
 								disabled={deleting}
-								className="inline-block px-5 py-2.5 rounded-full border border-[rgba(248,81,73,0.4)] text-danger bg-[rgba(248,81,73,0.08)] hover:bg-[rgba(248,81,73,0.15)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+								className={`${btnDanger}`}
 							>
 								{deleting ? "Deleting..." : "Yes, delete my account"}
 							</button>
@@ -675,7 +677,7 @@ export default function DashboardClient({
 									setDeleteError(null);
 								}}
 								disabled={deleting}
-								className="inline-block px-5 py-2.5 rounded-full bg-card border border-line cursor-pointer disabled:opacity-50"
+								className={btnSecondary}
 							>
 								Cancel
 							</button>

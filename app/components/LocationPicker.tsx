@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useEffect, useState } from "react";
 import maplibregl from "maplibre-gl";
+import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 interface LocationPickerProps {
@@ -62,18 +62,6 @@ export default function LocationPicker({
 			map.addSource("pct-trail", {
 				type: "geojson",
 				data: "/pct-trail.geojson",
-			});
-
-			map.addLayer({
-				id: "pct-glow",
-				type: "line",
-				source: "pct-trail",
-				paint: {
-					"line-color": "#7ee787",
-					"line-width": 10,
-					"line-opacity": 0.2,
-					"line-blur": 5,
-				},
 			});
 
 			map.addLayer({
