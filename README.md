@@ -17,7 +17,7 @@ Most of this app was built in a weekend with Claude Code.
 | Email | [Resend](https://resend.com) |
 | Linter/Formatter | [Biome](https://biomejs.dev) |
 | Package manager | pnpm |
-| Deployment | [Vercel](https://vercel.com) |
+| Deployment | One VPS: Docker Compose + [Caddy](https://caddyserver.com), deployed by GitHub Actions |
 
 ## Prerequisites
 
@@ -109,9 +109,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/sync
 
 ## Deployment
 
-> **In progress:** the app is moving from Supabase + Vercel to a single VPS running Next.js + PocketBase (see `hosting-migration-plan.md`). Until that's deployed, production still runs the Supabase version from `main`.
-
-Production is one VPS running `docker-compose.yml` (Next.js, PocketBase, Caddy for HTTPS). Pushes to `main` deploy automatically via `.github/workflows/deploy.yml` (until cutover, pushes to `v2` deploy the staging server at `staging.pct-tracker.com`).
+Production is one VPS running `docker-compose.yml` (Next.js, PocketBase, Caddy for HTTPS). Pushes to `main` deploy automatically via `.github/workflows/deploy.yml`.
 
 **First-time setup**
 
@@ -131,7 +129,7 @@ Production is one VPS running `docker-compose.yml` (Next.js, PocketBase, Caddy f
 
 ## Notes
 
-Work happens on `v2` because Vercel still auto-deploys `main` until cutover. After cutover, merge `v2` into `main`, remove `v2` from the deploy workflow, and delete the Vercel project (and `vercel.json`).
+The site moved off Supabase + Vercel on 2026-12-30 (see `hosting-migration-plan.md`). DNS for `pct-tracker.com` is still hosted on Vercel: delete the Vercel project if you like, but keep the domain in that account.
 
 ## Shoutouts
 This project would not have happended without the reddit user r/Fickle_Bed8196 [post](https://www.reddit.com/r/PacificCrestTrail/comments/1r24p0x) or work on [his app](https://www.reddit.com/r/PacificCrestTrail/comments/1r24p0x).

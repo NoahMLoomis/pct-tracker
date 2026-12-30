@@ -22,27 +22,30 @@
   the GitHub Actions key. Backups: daily at 03:00 UTC, keep 7, stored in
   the private Cloudflare R2 bucket `pct-tracker-backups` (bucket-scoped
   key); a manual backup landed in R2.
-- [ ] Step 4 — Cutover.
+- [x] Step 4 — Cutover, done 2026-12-30.
   1. ~~Staging walkthrough~~ — done 2026-12-28: register, login, Strava
      link, photo update, tracker map, dashboard, password-reset email, and a
      manual sync (`{"synced":1}`). Fixed along the way: auth redirects going
      to `0.0.0.0` (`b3facf1`) and staging's `NEXT_PUBLIC_*` URLs (were
-     `http://` and `:8090`). The Strava app's callback domain is currently
-     `staging.pct-tracker.com`.
+     `http://` and `:8090`).
   2. ~~Daily sync timer~~ — done 2026-12-28: `deploy/pct-sync.{service,timer}`
      installed and enabled on the VPS; a manual run returned `{"synced":0}`.
-     After cutover, delete the `crons` entry in `vercel.json` (or the whole
-     file) so Vercel stops syncing too.
-  3. Run `migrate:supabase` (without `--dev`) against production PocketBase
-     (the staging DB is still empty: no users or photos copied yet).
-  4. Point `pct-tracker.com` DNS at the VPS (it still points at Vercel) and
-     update `DOMAIN` and both `NEXT_PUBLIC_*` URLs in the server's `.env`
-     (`https://pct-tracker.com`, no port; they're baked in at build, so
-     redeploy after). Set the Strava app's callback domain back to
-     `pct-tracker.com`.
-  5. Merge `v2` to `main` and remove `v2` from `.github/workflows/deploy.yml`.
-  **Don't merge the branch to `main` before DNS points at the VPS** — Vercel
-  would deploy code that has no PocketBase to talk to.
+  3. ~~Data copy~~ — `migrate:supabase` run through an SSH tunnel: 67 users,
+     2,643 activity stats, 130 updates, 52 subscriptions, all 98 photos now
+     served from PocketBase (none left on Supabase).
+  4. ~~DNS + domain~~ — `pct-tracker.com` and `www` A records point at the
+     VPS (DNS stays hosted on Vercel); server `.env` uses
+     `https://pct-tracker.com` for `DOMAIN` and both `NEXT_PUBLIC_*` URLs;
+     Strava callback domain is `pct-tracker.com`. Caddy redirects `www` to
+     the bare domain.
+  5. ~~Repo~~ — `v2` merged to `main`; `vercel.json` deleted; the deploy
+     workflow now triggers on `main` only.
+- [ ] Step 5 — Aftercare (from 2027-01-06, a week after cutover).
+  - Remove the `staging` A record in Vercel DNS (Caddy no longer serves it).
+  - Delete the Vercel **project** only. Keep the domain in the Vercel
+    account: its DNS (including Resend's SPF/DKIM records) lives there.
+  - Pause or delete the Supabase project after a last check that nothing
+    still reads from it.
 
 ## Context
 
